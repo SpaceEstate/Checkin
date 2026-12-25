@@ -579,3 +579,46 @@ test('imposta di soggiorno nel modulo (14/11/2026): dai 14 anni, minori esenti, 
     assert.deepEqual(x.errori, []);
   } finally { await x.chiudi(); }
 });
+
+test('telefono senza memoria per comprimere la foto: la pagina non resta ferma su «Preparazione dati»; la foto parte com\'è, o un messaggio chiede di rifarla se pesa troppo', async () => {
+  // foto piena di dettagli, della misura voluta
+  const foto = (p, w, h) => p.evaluate(([w, h]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), d = g.createImageData(w, h);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : (Math.sin(i * 12.9898) * 43758.5453) & 255;
+    g.putImageData(d, 0, 0);
+    return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+  }, [w, h]).then(b64 => Buffer.from(b64, 'base64'));
+  const senzaMemoria = {
+    'nessun contesto': () => { HTMLCanvasElement.prototype.getContext = () => null; },
+    'tela vuota': () => { HTMLCanvasElement.prototype.toDataURL = () => 'data:,'; },
+    'disegno fallito': () => { CanvasRenderingContext2D.prototype.drawImage = () => { throw new DOMException('Out of memory', 'InvalidStateError'); }; }
+  };
+  for (const [caso, rompi] of Object.entries(senzaMemoria)) {
+    const x = await apri({ scansione: 'spenta', contesto: IPHONE }), p = x.page;
+    try {
+      await soggiornoAMano(p, { ospiti: 1 });
+      await avanti(p, 'step-1', 'step-2');
+      await compila(p, 1);
+      const pesante = await foto(p, 2400, 1800), media = await foto(p, 1200, 900);
+      assert.ok(pesante.length > 1000 * 1024 && media.length > 600 * 1024 && media.length < 900 * 1024, 'foto di prova: ' + pesante.length + ' ' + media.length);
+      await p.setInputFiles('#ospite1_documento_fronte', { name: 'pesante.jpg', mimeType: 'image/jpeg', buffer: pesante });
+      await avanti(p, 'step-2', 'step-final');
+      await p.evaluate(rompi);
+      await p.click('label[for="privacy-presa-visione"]');
+      await p.click('.btn-payment');
+      await p.waitForFunction(() => !document.querySelector('.btn-payment').disabled, null, { timeout: 8000 });
+      assert.match(await notifica(p), /troppo grande/i, caso);
+      assert.equal(x.srv.stato.salvataggi.length, 0, caso + ': nulla di inviato');
+      // una foto sotto il limite parte com'è
+      await p.evaluate(() => { currentStep = 2; mostraStepCorrente(); });
+      await p.setInputFiles('#ospite1_documento_fronte', { name: 'media.jpg', mimeType: 'image/jpeg', buffer: media });
+      await avanti(p, 'step-2', 'step-final');
+      await p.click('.btn-payment');
+      await p.waitForURL('**/successo-pagamento.html?**', { timeout: 15000 });
+      const [doc] = x.srv.stato.salvataggi[0].ricevuto.datiPrenotazione.documenti;
+      assert.equal(doc.base64, 'data:image/jpeg;base64,' + media.toString('base64'), caso + ': foto intera');
+      assert.deepEqual(x.errori, [], caso);
+    } finally { await x.chiudi(); }
+  }
+});

@@ -1975,7 +1975,7 @@ async function comprimiImmagineBase64(base64String, maxSizeKB = 150) { // ⬅️
     console.log(`🔄 Compressione immagine: ${currentSizeKB.toFixed(2)}KB → target ${maxSizeKB}KB`);
     
     const img = new Image();
-    img.onload = function() {
+    img.onload = function() { try {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       
@@ -2009,9 +2009,10 @@ async function comprimiImmagineBase64(base64String, maxSizeKB = 150) { // ⬅️
         compressedSizeKB = (compressed.split(',')[1].length * 0.75) / 1024;
       }
       
+      if (!compressedSizeKB) throw new Error('tela vuota');
       console.log(`✅ Compresso: ${currentSizeKB.toFixed(2)}KB → ${compressedSizeKB.toFixed(2)}KB (qualità ${(quality * 100).toFixed(0)}%)`);
       resolve(compressed);
-    };
+    } catch (e) { resolve(base64String); } };      // telefono senza memoria per la tela: resta il file originale (chi chiama ne controlla il peso)
     
     img.onerror = () => {
       console.warn('⚠️ Errore caricamento immagine, uso originale');

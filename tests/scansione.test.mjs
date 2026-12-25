@@ -57,6 +57,16 @@ const MODIFICHE_DICHIARATE = {
     [`      // si torna all'indirizzo da cui l'ospite è partito (il server accetta solo quelli del check-in: api/_sito.js)
       successUrl: \`\${new URL('successo-pagamento.html', window.location.href).href}?session_id=`, `      successUrl: \`https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id=`,
     '25/12/2026: il vecchio indirizzo non esisterà più; dopo il pagamento si torna da dove si è partiti']
+  ],
+  comprimiImmagineBase64: [
+    [`    img.onload = function() { try {
+`, `    img.onload = function() {
+`, '25/12/2026: su un telefono senza memoria per la tela la pagina restava ferma su «Preparazione dati»; ora parte il file originale, se non pesa troppo'],
+    [`      if (!compressedSizeKB) throw new Error('tela vuota');
+`, '', '25/12/2026: vedi sopra (tela che esce vuota)'],
+    [`    } catch (e) { resolve(base64String); } };      // telefono senza memoria per la tela: resta il file originale (chi chiama ne controlla il peso)
+`, `    };
+`, '25/12/2026: vedi sopra']
   ]
 };
 
