@@ -49,6 +49,9 @@ questa domanda** (limite di Safari): lì protegge solo il gesto «indietro», ch
 - **Campi mai sotto i 16 px**: con una misura più piccola l'iPhone ingrandisce la pagina a ogni tocco su un campo, e l'ospite deve rimpicciolirla.
 - A 320-360 px i riquadri «Fronte» e «Retro» restano nella loro cornice (prima ne uscivano, soprattutto in tedesco) e i titoli del riepilogo non
   si spezzano a metà parola.
+- **Tastiera aperta**: le caselle con elenco (paesi, documento, comune…) salgono in cima allo schermo con la loro etichetta, così le voci stanno tra
+  la casella e la tastiera (`gestisciKeyboardVirtuale`). Prima andavano al centro e la tastiera copriva quasi tutte le voci. Gli altri campi vanno al
+  centro, come sempre. Gli ultimi campi del passo salgono solo fin dove arriva la pagina.
 - La barra di avanzamento e gli avvisi stanno sotto la tacca, anche col telefono girato. Prima, dopo una rotazione, il margine in fondo alla pagina
   spariva e i pulsanti finivano sotto la barra dell'iPhone.
 
@@ -71,5 +74,5 @@ finale vedi `docs/pagamento.md`, «Pagina di esito».
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): quindici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): sedici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

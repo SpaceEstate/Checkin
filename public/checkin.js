@@ -2857,7 +2857,9 @@ function gestisciKeyboardVirtuale() {
         e.target.classList.contains('form-select') ||
         e.target.classList.contains('date-text-input')) {
       setTimeout(() => {
-        e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // Le caselle con elenco vanno in alto e non al centro: le voci si aprono sotto, dove la tastiera le copriva quasi tutte.
+        const elenco = e.target.classList.contains('combo-testo');
+        e.target.scrollIntoView({ behavior: 'smooth', block: elenco ? 'start' : 'center' });
       }, 300);
     }
   });

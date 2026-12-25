@@ -617,3 +617,23 @@ test('passi degli ospiti: pronti prima del tocco su «Avanti», uno alla volta e
     assert.equal(await passi(p), 3);
   } finally { await x.chiudi(); }
 });
+
+test('tastiera del telefono: la casella con elenco sale in alto con la sua etichetta, e le voci restano sopra la tastiera; gli altri campi vanno al centro come prima', async () => {
+  // iPhone con Safari: 720 px di pagina, circa 400 visibili con la tastiera aperta (Playwright non la mostra: si misura dove finiscono le cose)
+  const x = await apri({ contesto: { ...IPHONE, viewport: { width: 390, height: 720 } }, scansione: 'attiva' }), p = x.page, VISIBILI = 400;
+  try {
+    await soggiornoAMano(p, { ospiti: 1 }); await avanti(p, 'step-1', 'step-2'); await dormi(800);
+    for (const campo of ['genere', 'cittadinanza', 'luogo_nascita']) {
+      await p.evaluate(c => { window.scrollTo(0, 0); document.querySelector(`[name="ospite1_${c}"]`)._combo.focus({ preventScroll: true }); }, campo);
+      await p.waitForFunction(c => { const y = document.querySelector(`[name="ospite1_${c}"]`)._combo.getBoundingClientRect().top; const fermo = y === window.__y; window.__y = y; return fermo && y < 140; }, campo, { polling: 150, timeout: 5000 });
+      const m = await p.evaluate(c => { const i = document.querySelector(`[name="ospite1_${c}"]`)._combo, q = e => { const r = e.getBoundingClientRect(); return { alto: r.top, basso: r.bottom }; };
+        return { etichetta: q(document.querySelector(`label[for="${i.id}"]`)), elenco: q(i.parentNode.querySelector('.combo-lista')) }; }, campo);
+      assert.ok(m.etichetta.alto >= 0, campo + ': etichetta fuori dallo schermo (' + m.etichetta.alto + ')');
+      const visibile = Math.min(m.elenco.basso, VISIBILI) - m.elenco.alto, alta = m.elenco.basso - m.elenco.alto;
+      assert.ok(visibile >= Math.min(alta, 250), campo + ': dell\'elenco si vedono ' + Math.round(visibile) + ' px su ' + Math.round(alta));
+      await p.evaluate(() => document.activeElement.blur()); await dormi(250);
+    }
+    await p.evaluate(() => { window.scrollTo(0, 0); document.getElementById('ospite1_cognome').focus({ preventScroll: true }); });
+    await p.waitForFunction(() => { const r = document.getElementById('ospite1_cognome').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - 360) < 3; }, null, { timeout: 5000 });
+  } finally { await x.chiudi(); }
+});

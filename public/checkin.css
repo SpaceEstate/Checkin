@@ -2622,6 +2622,9 @@ body {
 .combo .combo-testo:focus {
   transform: none;
 }
+.combo .combo-testo {
+  scroll-margin-top: 44px; /* portata in alto con la tastiera aperta (gestisciKeyboardVirtuale): sopra resta la sua etichetta */
+}
 .combo-lista {
   position: absolute;
   left: 0;
