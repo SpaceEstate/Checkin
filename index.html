@@ -2,256 +2,28 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=5, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#7a2e39">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Check-in Ospiti · La Columbera">
+  <meta name="robots" content="noindex">
   <meta name="description" content="Completa la registrazione per il tuo soggiorno a La Columbera">
-
-  <link rel="icon" href="favicon.ico?v=2" sizes="any">
-  <link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32">
-  <link rel="icon" href="favicon-16.png?v=2" type="image/png" sizes="16x16">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-
   <title>Check-in Ospiti · La Columbera</title>
-
-  <link rel="stylesheet" href="fonts.css?v=20261102b">
-  <link rel="stylesheet" href="checkin.css?v=20261114a">
-
-  <!-- Preconnect solo al backend del check-in. Niente preconnect verso Stripe: Stripe.js si carica solo quando l'ospite preme
-       «Continua al pagamento» e il browser non deve collegarsi a server di terzi prima che l'ospite scelga di pagare. -->
-  <link rel="preconnect" href="https://checkin-six-coral.vercel.app">
-  <link rel="dns-prefetch" href="https://checkin-six-coral.vercel.app">
+  <script>
+    // Il check-in sta su Vercel. Questa pagina serve solo ai link già mandati agli ospiti (spaceestate.github.io/Checkin/…) e porta con sé
+    // tutto ciò che segue «?» e «#»: prenotazione dell'area clienti, lingua, sessione del pagamento.
+    // index.html, successo-pagamento.html e 404.html sono la stessa pagina: la destinazione dipende dall'indirizzo aperto.
+    var DESTINAZIONE = 'https://checkin-six-coral.vercel.app/' + (/\/successo-pagamento(\.html)?\/?$/i.test(location.pathname) ? 'successo-pagamento.html' : '')
+      + location.search + location.hash;
+    location.replace(DESTINAZIONE);
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+      background: #faf5ec; color: #1e1917; font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+    a { color: #7a2e39; font-weight: 600; }
+  </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="header-bar">
-        <div class="header-brand">
-          <img src="img/brand/logo.png" alt="La Columbera · Abitazione in villa storica">
-        </div>
-        <div class="language-selector" id="language-selector" role="group" aria-label="Lingua / Language / Sprache"></div>
-      </div>
-      <div class="header-intro">
-        <span class="header-eyebrow" data-i18n="header.eyebrow">Benvenuti</span>
-        <h1 data-i18n="header.title">Check-in Ospiti</h1>
-        <p data-i18n="header.subtitle">Completa la registrazione per il tuo soggiorno</p>
-      </div>
-    </div>
-
-    <!-- Indicatore di avanzamento: valori impostati via JS (vedi prossimo passaggio su checkin.js) -->
-    <div class="progress-wrapper" id="progress-wrapper">
-      <div class="progress-track">
-        <div class="progress-fill" id="progress-fill"></div>
-      </div>
-      <p class="progress-label" id="progress-label"></p>
-    </div>
-
-    <div class="form-container">
-      <form id="checkin-form">
-
-        <!-- Step 0: Verifica numero prenotazione -->
-        <div class="step active" id="step-0">
-          <div class="step-header">
-            <div class="verification-icon">🔐</div>
-            <h2 class="step-title" data-i18n="step0.title">Verifica prenotazione</h2>
-            <p class="step-subtitle" data-i18n="step0.subtitle">Inserisci il tuo numero di prenotazione per iniziare</p>
-          </div>
-
-          <div class="booking-input-wrapper">
-            <div class="form-group">
-              <label class="form-label" for="numero-prenotazione" data-i18n="step0.label">Numero prenotazione</label>
-              <input
-                type="text"
-                id="numero-prenotazione"
-                name="numero-prenotazione"
-                class="form-input form-input-code"
-                placeholder="Es. BK12345"
-                data-i18n-placeholder="step0.placeholder"
-                autocomplete="off"
-                pattern="[A-Za-z0-9]*">
-            </div>
-            <a href="#" class="no-booking-link" onclick="event.preventDefault(); saltaVerifica();" data-i18n="step0.noBooking">
-              Non ho il numero di prenotazione
-            </a>
-          </div>
-
-          <div class="button-group">
-            <button type="button" class="btn btn-primary" onclick="verificaPrenotazione()" data-i18n="step0.verifyBtn">
-              Verifica e continua →
-            </button>
-          </div>
-        </div>
-
-        <!-- Step 1: Info generali -->
-        <div class="step" id="step-1">
-          <div class="step-header">
-            <h2 class="step-title" data-i18n="step1.title">Informazioni generali</h2>
-            <p class="step-subtitle" data-i18n="step1.subtitle">Inserisci i dettagli della tua prenotazione</p>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="data-checkin" data-i18n="step1.dateLabel">Data check-in</label>
-            <input type="date" id="data-checkin" name="data-checkin" class="form-input" required>
-          </div>
-
-          <div class="form-grid">
-            <!-- Selezione appartamento: checkbox invece di select multiple (niente hack JS per il toggle) -->
-            <div class="form-group full-width">
-              <label class="form-label" id="appartamento-label" data-i18n="step1.apartmentLabel">Appartamento/i *</label>
-              <div class="apartment-options" id="appartamento-group" role="group" aria-labelledby="appartamento-label">
-                <label class="apartment-chip">
-                  <input type="checkbox" class="apartment-checkbox" name="appartamento"
-                         value="La Columbera - Torre, Appartamento con 2 camere da letto">
-                  <span class="apartment-chip-icon" aria-hidden="true">🏰</span>
-                  <span class="apartment-chip-text">
-                    <strong>Torre</strong>
-                    <small data-i18n="apt.torreDesc">2 camere da letto</small>
-                  </span>
-                </label>
-                <label class="apartment-chip">
-                  <input type="checkbox" class="apartment-checkbox" name="appartamento"
-                         value="La Columbera - Corte, Appartamento con 1 camera da letto">
-                  <span class="apartment-chip-icon" aria-hidden="true">🏡</span>
-                  <span class="apartment-chip-text">
-                    <strong>Corte</strong>
-                    <small data-i18n="apt.corteDesc">1 camera da letto</small>
-                  </span>
-                </label>
-              </div>
-              <p class="field-error" id="appartamento-error" role="alert"></p>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="numero-ospiti" data-i18n="step1.guestsLabel">Numero ospiti</label>
-              <select id="numero-ospiti" name="numero-ospiti" class="form-select" required>
-                <option value="" data-i18n="step1.guestsPlaceholder">Seleziona numero</option>
-                <option value="1" data-i18n="guests.n1">1 ospite</option>
-                <option value="2" data-i18n="guests.n2">2 ospiti</option>
-                <option value="3" data-i18n="guests.n3">3 ospiti</option>
-                <option value="4" data-i18n="guests.n4">4 ospiti</option>
-                <option value="5" data-i18n="guests.n5">5 ospiti</option>
-                <option value="6" data-i18n="guests.n6">6 ospiti</option>
-                <option value="7" data-i18n="guests.n7">7 ospiti</option>
-                <option value="8" data-i18n="guests.n8">8 ospiti</option>
-                <option value="9" data-i18n="guests.n9">9 ospiti</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="numero-notti" data-i18n="step1.nightsLabel">Numero notti</label>
-              <input type="number" id="numero-notti" name="numero-notti" class="form-input" min="1" required placeholder="Es. 3" data-i18n-placeholder="step1.nightsPlaceholder">
-            </div>
-
-            <div class="conditional-group" id="gruppo-wrapper">
-              <div class="form-group">
-                <label class="form-label" for="tipo-gruppo" data-i18n="step1.groupLabel">Tipo di gruppo</label>
-                <select id="tipo-gruppo" name="tipo-gruppo" class="form-select">
-                  <option value="" data-i18n="step1.groupPlaceholder">Seleziona tipo</option>
-                  <option value="famiglia" data-i18n="step1.groupFamily">Famiglia</option>
-                  <option value="generico" data-i18n="step1.groupGeneric">Gruppo</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="button-group">
-            <button type="button" class="btn btn-secondary" onclick="tornaAVerifica()" data-i18n="step1.backBtn">← Torna indietro</button>
-            <button type="button" class="btn btn-primary" onclick="prossimoStep()" data-i18n="step1.nextBtn">Avanti →</button>
-          </div>
-        </div>
-
-        <!-- Step finale: Riepilogo e pagamento -->
-        <div class="step" id="step-final">
-          <div class="step-header">
-            <h2 class="step-title" data-i18n="stepFinal.title">Riepilogo e pagamento</h2>
-            <p class="step-subtitle" data-i18n="stepFinal.subtitle">Verifica i dati e procedi al pagamento</p>
-          </div>
-
-          <div class="summary-section">
-            <h3 class="summary-title" data-i18n="stepFinal.summaryTitle">Riepilogo prenotazione</h3>
-            <div id="summary-content"></div>
-          </div>
-
-          <div class="privacy-section">
-            <!-- Informativa breve (art. 13 GDPR) sui trattamenti del check-in; testo completo su privacy.html del sito -->
-            <p class="privacy-info" data-i18n="stepFinal.infoBreve">In breve: i dati di tutti gli ospiti servono per la comunicazione obbligatoria alla Questura (portale Alloggiati Web) e, con le date di nascita, per calcolare l&#39;imposta di soggiorno; il pagamento avviene con Stripe, che riceve direttamente i dati della carta. Per controllare i dati, il gestore riceve via email l&#39;immagine del documento e un riepilogo dei dati inseriti: queste copie e il foglio di lavoro vengono cancellati entro 24 ore dalla registrazione su Alloggiati Web. I dati non sono usati per altri scopi. Questa conferma non è un consenso: serve solo a dichiarare che hai letto l&#39;informativa.</p>
-            <!-- Presa visione dell'informativa: NON è un consenso, non viene inviata al server né registrata -->
-            <div class="privacy-checkbox">
-              <input type="checkbox" id="privacy-presa-visione" name="privacy-presa-visione" class="privacy-input" required>
-              <label for="privacy-presa-visione" class="privacy-label">
-                <span class="checkbox-custom"></span>
-                <span class="privacy-text">
-                  <span data-i18n="stepFinal.privacyText">Dichiaro di aver letto l'informativa privacy.</span>
-                  <span class="required-mark">*</span>
-                </span>
-              </label>
-            </div>
-            <!-- Informativa completa: pagina privacy.html del sito principale (repo LaColumbera) -->
-            <p class="privacy-link-wrapper">
-              <a class="privacy-link" href="https://la-columbera.vercel.app/privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="stepFinal.privacyLink">Leggi l'informativa privacy</a>
-            </p>
-          </div>
-
-          <!-- Pagamento nella pagina (come sul sito di La Columbera): compare dopo «Continua al pagamento» se il server ha la chiave pubblicabile di Stripe.
-               I campi della carta sono di Stripe (riquadro a parte): il sito non vede mai i dati della carta. Stripe.js si carica solo a questo punto. -->
-          <section class="pay-panel" id="pay-panel" hidden aria-labelledby="pay-title">
-            <div class="pay-head">
-              <h3 class="pay-title" id="pay-title" data-i18n="pay.title">Pagamento</h3>
-              <span class="pay-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg><span data-i18n="pay.badge">Pagamento protetto</span></span>
-            </div>
-            <div class="pay-due">
-              <div><span data-i18n="pay.due">Da pagare ora</span><small id="pay-due-sub"></small></div>
-              <b id="pay-amount"></b>
-            </div>
-            <!-- Email per Stripe: senza, il pagamento nella pagina non si conferma (sulla pagina di Stripe la chiedeva Stripe stessa). Va solo a Stripe
-                 (updateEmail), non al server del check-in; da lì arriva l'email con le istruzioni per l'arrivo. Nascosto se la sessione ha già l'email. -->
-            <div class="pay-email" id="pay-email-campo">
-              <label class="pay-email-label" for="pay-email" data-i18n="pay.emailLabel">Email</label>
-              <input type="email" id="pay-email" class="pay-email-input" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="pay-email-nota">
-              <small class="pay-email-nota" id="pay-email-nota" data-i18n="pay.emailNota">Qui ricevi l'email con le istruzioni per l'arrivo.</small>
-            </div>
-            <div class="pay-box">
-              <div class="pay-load" id="pay-load" aria-hidden="true"><i></i><i class="w"></i><i></i><i></i></div>
-              <div class="pay-element" id="pay-element"></div>
-            </div>
-            <p class="pay-err" id="pay-err" role="alert"></p>
-            <button type="button" class="btn btn-primary btn-pay-confirm" id="btn-paga-ora"></button>
-            <p class="pay-note" data-i18n="pay.nota">Il check-in è registrato solo quando la banca approva il pagamento. Se il pagamento non va a buon fine non ti viene addebitato nulla e puoi riprovare.</p>
-            <ul class="pay-trust">
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg><span data-i18n="pay.trustStripe">I dati della carta vanno direttamente a Stripe: noi non li vediamo mai.</span></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span data-i18n="pay.trustCarte">Carte di credito e di debito; Apple Pay e Google Pay se il tuo dispositivo li offre.</span></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg><span data-i18n="pay.trustEmail">Subito dopo il pagamento ricevi l'email con le istruzioni per l'arrivo.</span></li>
-            </ul>
-            <button type="button" class="pay-back" id="btn-pay-modifica" data-i18n="pay.modifica">← Modifica i dati</button>
-          </section>
-
-          <div class="button-group" id="final-buttons">
-            <button type="button" class="btn btn-secondary" onclick="indietroStep()" data-i18n="stepFinal.backBtn">← Indietro</button>
-            <button type="button" class="btn btn-success" id="btn-procedi-pagamento" disabled onclick="procediAlPagamento()" data-i18n="stepFinal.payBtnInitial">Procedi al pagamento</button>
-          </div>
-        </div>
-
-        <!-- Step successo -->
-        <div class="step" id="step-success">
-          <div class="success-message">
-            <h3 data-i18n="success.title">✅ Check-in completato!</h3>
-            <p data-i18n="success.line1">Grazie per aver completato la registrazione.</p>
-            <p data-i18n="success.line2">Ti auguriamo un soggiorno piacevole!</p>
-            <p><strong data-i18n="success.refLabel">Riferimento pratica:</strong> <span id="booking-reference"></span></p>
-          </div>
-        </div>
-      </form>
-    </div>
-
-    <!-- Link all'informativa visibile in ogni passaggio del modulo -->
-    <p class="page-privacy"><a href="https://la-columbera.vercel.app/privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="footer.privacy" data-testid="checkin-footer-privacy">Informativa privacy</a></p>
-  </div>
-
-  <script src="i18n.js?v=20261114b"></script>
-  <script src="checkin.js?v=20261114b"></script>
-  <script src="campi-elenco.js?v=20261113a"></script>
-  <script src="fotocamera.js?v=20261107a"></script>
+  <p>Il check-in di La Columbera ha un nuovo indirizzo.<br>The La Columbera check-in has a new address.<br>Der Check-in von La Columbera hat eine neue Adresse.<br><br>
+    <a id="vai" href="https://checkin-six-coral.vercel.app/">Apri il check-in · Open the check-in · Check-in öffnen</a></p>
+  <script>document.getElementById('vai').href = DESTINAZIONE;</script>
 </body>
 </html>

@@ -102,7 +102,7 @@ test('stati con codice ufficiale fuori dalla forma 100000xxx (Serbia 100001000, 
 test('ogni paese dell\'elenco del modulo corrisponde a uno Stato della tabella ufficiale (anche Stati Uniti, Russia… che lì hanno un altro nome)', () => {
   // estratto della tabella ufficiale degli Stati (codici e nomi veri, 03/11/2026) al posto della tabella sintetica
   const tabs = Object.assign(tabelle(), { luoghi: WS.buildTable('Luoghi', fx('stati-ufficiali.csv') + TABELLE_CSV.Luoghi.split('\n').filter(l => /^4/.test(l)).join('\n') + '\n') });
-  const src = fs.readFileSync(path.join(dir, '..', 'checkin.js'), 'utf8'), stati = JSON.parse(/const stati = (\[[^\]]*\]);/.exec(src)[1]);
+  const src = fs.readFileSync(path.join(dir, '..', 'public', 'checkin.js'), 'utf8'), stati = JSON.parse(/const stati = (\[[^\]]*\]);/.exec(src)[1]);
   assert.ok(stati.length > 150, 'elenco dei paesi letto da checkin.js');
   const ospite = stato => ({ numero: 1, isResponsabile: true, cognome: 'Provaccia', nome: 'Ermenegilda', genere: 'F', nascita: '1980-04-19', cittadinanza: stato, luogoNascita: stato,
     comune: 'Roma', provincia: 'RM', tipoDocumento: 'PASSAPORTO ORDINARIO', numeroDocumento: 'ZZ9900011', luogoRilascio: stato });

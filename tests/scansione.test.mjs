@@ -42,7 +42,7 @@ test('scansione spenta: i passi degli ospiti sono identici a quelli di prima (1,
 });
 
 test('le funzioni del percorso di oggi (documento del responsabile, validazioni, pagamento) sono quelle di prima', () => {
-  const src = read('checkin.js');
+  const src = read('public/checkin.js');
   for (const f of FUNZIONI_INVARIATE) {
     let c = corpoFunzione(src, f);
     assert.ok(c, f + ': funzione non trovata');
@@ -73,8 +73,8 @@ test('le funzioni del percorso di oggi (documento del responsabile, validazioni,
 // ---- Librerie ospitate nel sito ----
 
 test('librerie della scansione: file identici a quelli registrati (impronte SHA-256), nessun file in più, licenze presenti', () => {
-  const dir = path.join(ROOT, 'scansione', 'vendor');
-  const righe = read('scansione/vendor/impronte.sha256').trim().split('\n');
+  const dir = path.join(ROOT, 'public', 'scansione', 'vendor');
+  const righe = read('public/scansione/vendor/impronte.sha256').trim().split('\n');
   const attesi = new Map(righe.map(r => { const [h, f] = r.split(/\s+/); return [f.replace(/^\.\//, ''), h]; }));
   const presenti = [];
   (function giro(d) { for (const x of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, x.name); if (x.isDirectory()) giro(p); else presenti.push(path.relative(dir, p)); } })(dir);
@@ -87,27 +87,27 @@ test('librerie della scansione: file identici a quelli registrati (impronte SHA-
   // non sono più consentite, i PDF sì
   for (const f of ['tesseract/LICENSE.md', 'tesseract-core/LICENSE', 'tessdata/LICENSE-Apache-2.0.txt', 'mrz/LICENSE', 'pdfjs/LICENSE', 'pdfjs/wasm/LICENSE_OPENJPEG',
     'pdfjs/wasm/LICENSE_JBIG2', 'pdfjs/wasm/LICENSE_QCMS', 'pdfjs/wasm/LICENSE_PDFJS_OPENJPEG', 'pdfjs/wasm/LICENSE_PDFJS_JBIG2', 'pdfjs/wasm/LICENSE_PDFJS_QCMS']) assert.ok(attesi.has(f), 'licenza mancante: ' + f);
-  assert.match(read('scansione/vendor/pdfjs/LICENSE'), /Apache License\s+Version 2\.0/);
-  assert.match(read('scansione/vendor/pdfjs/wasm/LICENSE_OPENJPEG'), /2-clauses[\s*]+BSD License/);
-  assert.match(read('scansione/vendor/pdfjs/wasm/LICENSE_JBIG2'), /Redistribution and use in source and binary forms/);
-  assert.match(read('scansione/vendor/pdfjs/wasm/LICENSE_QCMS'), /Permission is hereby granted, free of charge/);
+  assert.match(read('public/scansione/vendor/pdfjs/LICENSE'), /Apache License\s+Version 2\.0/);
+  assert.match(read('public/scansione/vendor/pdfjs/wasm/LICENSE_OPENJPEG'), /2-clauses[\s*]+BSD License/);
+  assert.match(read('public/scansione/vendor/pdfjs/wasm/LICENSE_JBIG2'), /Redistribution and use in source and binary forms/);
+  assert.match(read('public/scansione/vendor/pdfjs/wasm/LICENSE_QCMS'), /Permission is hereby granted, free of charge/);
   assert.ok(!presenti.some(f => f.startsWith('heic-to')), 'heic-to tolta');
-  assert.match(read('scansione/vendor/tesseract/LICENSE.md'), /Apache License/);
+  assert.match(read('public/scansione/vendor/tesseract/LICENSE.md'), /Apache License/);
   // il modello è compresso (gzip): Tesseract.js lo scarica come eng.traineddata.gz
   const gz = fs.readFileSync(path.join(dir, 'tessdata', 'eng.traineddata.gz'));
   assert.ok(gz[0] === 0x1f && gz[1] === 0x8b, 'eng.traineddata.gz non è un file gzip');
 });
 
-test('build.sh copia la scansione in public/ (Vercel) e .gitignore esclude le immagini di documenti dalle prove', () => {
-  assert.match(read('build.sh'), /\ncp -r scansione\/\. public\/scansione\/\n/);
+// 25/12/2026: la copia della scansione per Vercel non la fa più build.sh con un elenco a mano; che sia completa lo prova pubblicazione.test.mjs
+test('.gitignore esclude le immagini di documenti dalle prove e il sito costruito da build.mjs', () => {
   const gi = read('.gitignore');
-  for (const r of ['/public/scansione/', '/tests/**/locali/', '/tests/**/*.jpg', '/tests/**/*.png', '/tests/**/*.pdf', '*.heic']) assert.ok(gi.split('\n').includes(r), '.gitignore: ' + r);
+  for (const r of ['/dist/', '/tests/**/locali/', '/tests/**/*.jpg', '/tests/**/*.png', '/tests/**/*.pdf', '*.heic']) assert.ok(gi.split('\n').includes(r), '.gitignore: ' + r);
 });
 
 // ---- Lettura dei documenti (scansione/lettura-documento.js): solo dati di fantasia ----
-const L = await import('../scansione/lettura-documento.js');
+const L = await import('../public/scansione/lettura-documento.js');
 const OGGI = Date.parse('2026-11-05T10:00:00Z');
-const SRC_CHECKIN = read('checkin.js');
+const SRC_CHECKIN = read('public/checkin.js');
 const STATI = JSON.parse(/const stati = (\[[^\]]*\]);/.exec(SRC_CHECKIN)[1]);
 const PROVINCE = JSON.parse(/const province = (\[[^\]]*\]);/.exec(SRC_CHECKIN)[1]);
 const TIPI_MODULO = JSON.parse(/const tipiDocumento = (\[[^\]]*\]);/.exec(SRC_CHECKIN)[1]);
@@ -391,7 +391,7 @@ test('nomi: MRZ e testo stampato quasi uguali → vale la MRZ, da verificare; Ü
 // ---- Foto vere (06/11/2026): righe di testo e MRZ trovate prima dell'OCR, «<» riconosciuti dalla forma, letture unite ----
 // Le prove usano solo disegni fatti qui e dati di fantasia: le foto dei documenti veri usate per mettere a punto il codice
 // sono rimaste sul computer di chi ha fatto le prove e non sono nel repository.
-const I = await import('../scansione/immagine.js');
+const I = await import('../public/scansione/immagine.js');
 function foglio(w, h) { return { g: new Uint8Array(w * h).fill(255), w, h }; }
 function tratto(t, x0, y0, x1, y1, sp) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2 + 1, r = sp / 2;
@@ -587,14 +587,14 @@ test('testo stampato delle foto vere: etichette lette male, rumore dopo il nome,
 
 // ---- Campi con elenco scrivibili, elenco dei comuni, fotocamera con il riquadro (06/11/2026, richiesta del titolare) ----
 
-const RIGHE_COMUNI = read('elenchi/comuni.js').split('`')[1].split('\n');
+const RIGHE_COMUNI = read('public/elenchi/comuni.js').split('`')[1].split('\n');
 function ElencoComuniDiProva() {
   // campi-elenco.js in un contesto isolato, con l'elenco dei comuni già «scaricato» (window.ELENCO_COMUNI)
   const ctx = { console, setTimeout, queueMicrotask, Promise, Event: class { constructor(t) { this.type = t; } }, document: { createElement() { return {}; }, head: { appendChild() {} } } };
   ctx.window = ctx;
   vm.createContext(ctx);
-  ctx.ELENCO_COMUNI = read('elenchi/comuni.js').split('`')[1];
-  vm.runInContext(read('campi-elenco.js'), ctx, { filename: 'campi-elenco.js' });
+  ctx.ELENCO_COMUNI = read('public/elenchi/comuni.js').split('`')[1];
+  vm.runInContext(read('public/campi-elenco.js'), ctx, { filename: 'campi-elenco.js' });
   return ctx.ElencoComuni;
 }
 
@@ -824,9 +824,9 @@ test('elenco dei comuni: comuni di oggi, vecchi nomi e soppressi; province del m
   // ogni provincia di un comune di oggi è nell'elenco delle province del modulo (che ora ha anche SU, Sud Sardegna)
   assert.ok(PROVINCE.includes('SU'));
   assert.deepEqual([...new Set(oggi.map(v => v[1]))].filter(p => !PROVINCE.includes(p)), []);
-  assert.match(read('elenchi/LICENZA-codice-fiscale-it.txt'), /^MIT License/);
-  assert.match(read('elenchi/comuni.js'), /Fonte: archivio dei comuni del pacchetto npm codice-fiscale-it 1\.0\.1 \(licenza MIT/);
-  assert.match(read('elenchi/genera-comuni.cjs'), /writeFileSync\(path\.join\(__dirname, 'comuni\.js'\)/);
+  assert.match(read('public/elenchi/LICENZA-codice-fiscale-it.txt'), /^MIT License/);
+  assert.match(read('public/elenchi/comuni.js'), /Fonte: archivio dei comuni del pacchetto npm codice-fiscale-it 1\.0\.1 \(licenza MIT/);
+  assert.match(read('public/elenchi/genera-comuni.cjs'), /writeFileSync\(path\.join\(__dirname, 'comuni\.js'\)/);
 });
 
 test('campo comune: si scrive o si sceglie, ma vale solo un comune dell\'elenco; vecchi nomi, omonimi, lettere sbagliate dall\'OCR', async () => {
@@ -851,7 +851,7 @@ test('fotocamera: zoom chiesto dentro i limiti del browser, zona dello scatto ve
   const ctx = { navigator: { userAgent: '' }, document: {}, addEventListener() {}, Math, isFinite };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(read('fotocamera.js'), ctx, { filename: 'fotocamera.js' });
+  vm.runInContext(read('public/fotocamera.js'), ctx, { filename: 'fotocamera.js' });
   const F = ctx.FotocameraDocumento;
   // zoom 2x se il browser lo offre; mai fuori dai limiti (Safari 17.4 poteva bloccarsi), sul passo dichiarato
   assert.equal(F._zoom(undefined), null, 'nessuno zoom offerto');
@@ -882,23 +882,19 @@ test('fotocamera: zoom chiesto dentro i limiti del browser, zona dello scatto ve
 test('fotocamera con il riquadro e campi con elenco: nessuna archiviazione, nessuna rete (solo l\'elenco dei comuni dal sito), nessuna console', () => {
   const senzaCommenti = s => s.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/\s.*$/gm, '');
   for (const f of ['fotocamera.js', 'campi-elenco.js']) {
-    const src = senzaCommenti(read(f));
+    const src = senzaCommenti(read('public/' + f));
     for (const [nome, re] of [['fetch', /\bfetch\s*\(/], ['XMLHttpRequest', /XMLHttpRequest/], ['sendBeacon', /sendBeacon/], ['WebSocket', /WebSocket/],
       ['localStorage', /localStorage/], ['sessionStorage', /sessionStorage/], ['indexedDB', /indexedDB/], ['caches', /\bcaches\./], ['cookie', /document\.cookie/],
       ['console', /\bconsole\./], ['eval', /\beval\s*\(|new Function\s*\(/], ['URL esterni', /https?:\/\//], ['indirizzi blob', /createObjectURL/]]) assert.ok(!re.test(src), f + ': ' + nome);
   }
-  const foto = senzaCommenti(read('fotocamera.js'));
+  const foto = senzaCommenti(read('public/fotocamera.js'));
   assert.match(foto, /getTracks\(\)\.forEach\(tr => tr\.stop\(\)\)/, 'la fotocamera si spegne alla chiusura');
   assert.match(foto, /window\.addEventListener\('pagehide', \(\) => chiudi\(\{ cronologia: false \}\)\)/, 'si chiude anche uscendo dalla pagina, senza toccare la cronologia');
   assert.match(foto, /window\.addEventListener\('popstate', /, '«indietro» chiude la fotocamera (prova nel browser: «telefono Android»)');
-  assert.match(senzaCommenti(read('campi-elenco.js')), /s\.src = 'elenchi\/comuni\.js\?v=' \+ VERSIONE_ELENCHI;/, 'l\'elenco dei comuni dallo stesso sito');
-  // pagina e build: i due file si caricano dopo checkin.js e si copiano in public/ (Vercel); l'elenco dei comuni a ogni build
-  const html = read('index.html');
-  assert.ok(html.indexOf('checkin.js?v=') < html.indexOf('campi-elenco.js?v=') && html.indexOf('campi-elenco.js?v=') < html.indexOf('fotocamera.js?v='));
-  for (const f of ['campi-elenco.js', 'fotocamera.js']) assert.equal(read('public/' + f), read(f), 'public/' + f);
-  const build = read('build.sh');
-  for (const r of ['cp campi-elenco.js public/', 'cp fotocamera.js public/', 'cp elenchi/comuni.js elenchi/LICENZA-codice-fiscale-it.txt public/elenchi/']) assert.ok(build.includes(r), 'build.sh: ' + r);
-  assert.ok(read('.gitignore').split('\n').includes('/public/elenchi/'));
+  assert.match(senzaCommenti(read('public/campi-elenco.js')), /s\.src = 'elenchi\/comuni\.js';/, 'l\'elenco dei comuni dallo stesso sito');
+  // nella pagina i due file vengono dopo checkin.js (la copia pubblicata, con l'elenco dei comuni, la prova pubblicazione.test.mjs)
+  const html = read('public/index.html');
+  assert.ok(html.indexOf('src="checkin.js"') > 0 && html.indexOf('src="checkin.js"') < html.indexOf('src="campi-elenco.js"') && html.indexOf('src="campi-elenco.js"') < html.indexOf('src="fotocamera.js"'));
   // generaStepOspiti chiama i campi con elenco e la scansione (che si apre da sola, senza scelta) dopo aver creato il passo
   assert.match(SRC_CHECKIN, /if \(typeof window\.potenziaCampiElenco === 'function'\) window\.potenziaCampiElenco\(stepDiv\);\n    if \(i === 1\) aggiornaObbligoRetro\(1\);\n    if \(scansioneDisponibile\(\)\) avviaScansione\(i\);/);
 });
@@ -909,7 +905,7 @@ test('flag della scansione: «attiva» nel codice pubblicato (decisione del tito
   // commit; per lo spegnimento d'emergenza basta 'spenta' (docs/scansione-documenti.md).
   assert.match(SRC_CHECKIN, /\nconst SCANSIONE_DOCUMENTI = 'attiva';/, 'valore del flag diverso da quello deciso dal titolare');
   // la diagnosi per le prove sul telefono (con «diagnosi» nell'indirizzo) è tolta prima della pubblicazione (07/11/2026)
-  assert.ok(!/diagnosi/i.test(SRC_CHECKIN + read('scansione/scansione-documento.js') + read('checkin.css')), 'diagnosi tolta');
+  assert.ok(!/diagnosi/i.test(SRC_CHECKIN + read('public/scansione/scansione-documento.js') + read('public/checkin.css')), 'diagnosi tolta');
   const FLAG = /const SCANSIONE_DOCUMENTI = '[a-z]+';/;
   const con = (valore, hash) => passiOspiti(ROOT, 2, { hash, sorgente: SRC_CHECKIN.replace(FLAG, "const SCANSIONE_DOCUMENTI = '" + valore + "';") });
   // 06/11/2026: niente scelta «a mano / scansione», il pannello è sempre aperto in cima al passo
@@ -935,7 +931,7 @@ test('flag della scansione: «attiva» nel codice pubblicato (decisione del tito
 });
 
 test('codice della scansione: nessuna rete, nessuna archiviazione, nessuna console; Tesseract solo con i file del sito', () => {
-  const moduli = ['scansione/scansione-documento.js', 'scansione/lettura-documento.js', 'scansione/immagine.js'].map(f => [f, read(f)]);     // (decodifica-heic.js tolto il 06/11/2026)
+  const moduli = ['scansione/scansione-documento.js', 'scansione/lettura-documento.js', 'scansione/immagine.js'].map(f => [f, read('public/' + f)]);     // (decodifica-heic.js tolto il 06/11/2026)
   // via i commenti di riga; i brevi commenti /* … */ restano (non c'è nulla di vietato) e «image/*» nei campi file non è un commento
   const senzaCommenti = s => s.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/\s.*$/gm, '');
   for (const [f, src] of moduli) {
@@ -946,7 +942,7 @@ test('codice della scansione: nessuna rete, nessuna archiviazione, nessuna conso
     const creati = (s.match(/createObjectURL\(/g) || []).length, revocati = (s.match(/revokeObjectURL\(/g) || []).length;
     assert.ok(creati <= revocati, f + ': ogni indirizzo blob va revocato');
   }
-  const ui = senzaCommenti(read('scansione/scansione-documento.js'));
+  const ui = senzaCommenti(read('public/scansione/scansione-documento.js'));
   for (const opzione of [/workerPath: new URL\('tesseract\/worker\.min\.js', VENDOR\)/, /corePath: new URL\(supportaSimd\(\) \? 'tesseract-core\/tesseract-core-simd-lstm\.wasm\.js' : 'tesseract-core\/tesseract-core-lstm\.wasm\.js', VENDOR\)/,
     /langPath: new URL\('tessdata', VENDOR\)/, /cacheMethod: 'none'/, /workerBlobURL: false/]) assert.match(ui, opzione);
   assert.match(ui, /const VENDOR = new URL\('\.\/vendor\/', import\.meta\.url\);/, 'librerie dalla cartella del sito');
@@ -956,13 +952,13 @@ test('codice della scansione: nessuna rete, nessuna archiviazione, nessuna conso
   assert.ok(!/ospite1_documento_|handleFileUpload|raccogliDatiPrenotazione|comprimiImmagine/.test(ui), 'la scansione non tocca il caricamento del documento del responsabile');
   assert.ok(!/\.files\s*=/.test(ui), 'nessun file assegnato a un campo');
   // checkin.js carica la scansione solo su richiesta dell'ospite, dalla stessa cartella
-  assert.match(SRC_CHECKIN, /import\(`\.\/scansione\/scansione-documento\.js\?v=\$\{SCANSIONE_VERSIONE\}`\)/);
-  assert.ok(!/<script[^>]+scansione/.test(read('index.html')), 'index.html non carica la scansione');
+  assert.match(SRC_CHECKIN, /import\('\.\/scansione\/scansione-documento\.js'\)/);
+  assert.ok(!/<script[^>]+scansione/.test(read('public/index.html')), 'index.html non carica la scansione');
 });
 
 // 06/11/2026, richiesta del titolare: si caricano solo foto JPG e PNG e PDF, e i PDF si leggono (PDF.js, ospitato nel sito)
 test('formati consentiti: solo JPG, PNG e PDF nei campi file e nei controlli; i PDF si leggono con PDF.js dal sito', () => {
-  const ui = read('scansione/scansione-documento.js');
+  const ui = read('public/scansione/scansione-documento.js');
   assert.ok(SRC_CHECKIN.includes(ACCEPT_NUOVO) && !SRC_CHECKIN.includes('accept="image/*'), 'campo file del responsabile');
   assert.match(SRC_CHECKIN, /const allowedTypes = \['image\/jpeg', 'image\/png', 'application\/pdf'\];/, 'controllo del tipo del responsabile');
   assert.ok(ui.includes('class="scan-input" ' + ACCEPT_NUOVO), 'campo file degli altri ospiti');
@@ -973,11 +969,11 @@ test('formati consentiti: solo JPG, PNG e PDF nei campi file e nei controlli; i 
   assert.match(ui, /wasmUrl: new URL\('pdfjs\/wasm\/', VENDOR\)\.href/);
   assert.ok(!/cMapUrl|standardFontDataUrl|iccUrl/.test(ui), 'nessun percorso di caratteri, CMap o profili');
   assert.match(ui, /await compito\.destroy\(\)/, 'documento e worker di PDF.js chiusi dopo la lettura');
-  assert.ok(!fs.existsSync(path.join(ROOT, 'scansione', 'decodifica-heic.js')), 'niente più HEIC');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'public', 'scansione', 'decodifica-heic.js')), 'niente più HEIC');
   // i messaggi dicono i formati giusti, in tutte le lingue
   const ctx = { window: {}, document: { querySelectorAll: () => [], documentElement: {}, addEventListener() {} }, console };
   vm.createContext(ctx);
-  vm.runInContext(read('i18n.js') + '\n;this.__UI = I18N_UI;', ctx);
+  vm.runInContext(read('public/i18n.js') + '\n;this.__UI = I18N_UI;', ctx);
   for (const l of ['it', 'en', 'de']) for (const k of ['notif.formatoNonSupportato', 'scan.formato', 'scan.lato.formato']) {
     const testo = ctx.__UI[l][k];
     assert.ok(/JPG/.test(testo) && /PNG/.test(testo) && /PDF/.test(testo) && !/WebP|HEIC/.test(testo), l + ' ' + k + ': ' + testo);
@@ -998,7 +994,7 @@ test('✕ dei riquadri: una per lato, si vede solo con un file, nome tradotto; t
     }
   }
   // nascosta di regola; si vede con la classe «completo» del riquadro, che aggiornaLabelUpload (invariata) mette solo con un file
-  const css = read('checkin.css');
+  const css = read('public/checkin.css');
   assert.match(css, /\n\.upload-side-togli,\n\.scan-lato-togli \{[^}]*\n  display: none;/);
   assert.match(css, /\n\.upload-side\.completo \.upload-side-togli,\n\.scan-lato-togli:not\(\[hidden\]\) \{\n  display: inline-flex;\n\}/);
   assert.match(corpoFunzione(SRC_CHECKIN, 'aggiornaLabelUpload'), /riquadro\?\.classList\.add\('completo'\);[\s\S]*riquadro\?\.classList\.remove\('completo'\);/);
@@ -1018,7 +1014,7 @@ test('✕ dei riquadri: una per lato, si vede solo con un file, nome tradotto; t
   ctx.window.togliFileDocumento(1, 'fronte', { detail: 0 });
   assert.deepEqual(chiamate, ['campo 1 fronte', 'etichetta 1 fronte []', 'contatore 1', 'fuoco']);
   // altri ospiti (pannello della scansione): una ✕ per lato, nascosta finché il lato non ha una foto
-  const ui = read('scansione/scansione-documento.js');
+  const ui = read('public/scansione/scansione-documento.js');
   assert.ok(ui.includes('<button type="button" class="scan-lato-togli" data-lato="${k}" hidden>${ICONA_TOGLI}<span class="testo-nascosto" data-i18n="scan.togliFoto">'));
   assert.match(ui, /togli\.hidden = !chiave \|\| chiave === 'scan\.fotocameraNonDisponibile';/);
 });
@@ -1026,10 +1022,10 @@ test('✕ dei riquadri: una per lato, si vede solo con un file, nome tradotto; t
 test('testi della scansione presenti in italiano, inglese e tedesco', () => {
   const ctx = { window: {}, document: { querySelectorAll: () => [], documentElement: {}, addEventListener() {} }, console };
   vm.createContext(ctx);
-  vm.runInContext(read('i18n.js') + '\n;this.__UI = I18N_UI;', ctx);
+  vm.runInContext(read('public/i18n.js') + '\n;this.__UI = I18N_UI;', ctx);
   const chiavi = new Set();
-  for (const f of ['scansione/scansione-documento.js', 'checkin.js']) for (const m of read(f).matchAll(/['"`](scan\.[A-Za-z0-9_.]+)['"`]/g)) chiavi.add(m[1]);
-  for (const m of read('scansione/lettura-documento.js').matchAll(/avviso\('([a-z_]+)'/g)) chiavi.add('scan.avviso.' + m[1]);
+  for (const f of ['scansione/scansione-documento.js', 'checkin.js']) for (const m of read('public/' + f).matchAll(/['"`](scan\.[A-Za-z0-9_.]+)['"`]/g)) chiavi.add(m[1]);
+  for (const m of read('public/scansione/lettura-documento.js').matchAll(/avviso\('([a-z_]+)'/g)) chiavi.add('scan.avviso.' + m[1]);
   for (const c of ['numero_corretto', 'nome_troncato', 'cittadinanza_non_in_elenco', 'emittente_non_in_elenco', 'stesso_ospite', 'timeout_parziale']) chiavi.add('scan.avviso.' + c);
   for (const c of ['pdf', 'formato', 'timeout', 'offline', 'errore']) chiavi.add('scan.lato.' + c);
   chiavi.delete('scan.lato'); chiavi.delete('scan.avviso.');

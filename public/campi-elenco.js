@@ -11,7 +11,6 @@
 (function () {
   'use strict';
 
-  const VERSIONE_ELENCHI = '20261106a';
   const MAX_VOCI = 60, MAX_COMUNI = 40;
 
   // Forma di confronto: maiuscole, senza accenti né punteggiatura («Agliè» = «AGLIE'» = «AGLIE»).
@@ -84,7 +83,7 @@
       };
       if (typeof window.ELENCO_COMUNI === 'string') return pronto();
       const s = document.createElement('script');
-      s.src = 'elenchi/comuni.js?v=' + VERSIONE_ELENCHI;
+      s.src = 'elenchi/comuni.js';
       s.async = true;
       s.onload = pronto;
       s.onerror = () => { Comuni.fallito = true; Comuni.promessa = null; s.remove(); ok(false); };

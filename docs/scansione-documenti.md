@@ -29,7 +29,7 @@ Tutto avviene **sul dispositivo dell'ospite**: nessuna API, nessun servizio este
 
 ## Accendere, provare, spegnere
 
-In `checkin.js`, sezione «SCANSIONE DEL DOCUMENTO»:
+In `public/checkin.js`, sezione «SCANSIONE DEL DOCUMENTO»:
 
 ```js
 const SCANSIONE_DOCUMENTI = 'prova';   // 'spenta' | 'prova' | 'attiva'
@@ -38,7 +38,7 @@ const SCANSIONE_DOCUMENTI = 'prova';   // 'spenta' | 'prova' | 'attiva'
 | Valore | Effetto |
 |---|---|
 | `'spenta'` | Il modulo è quello di prima. |
-| `'prova'` | La scansione compare solo aprendo il check-in con `#scansione=prova` in fondo all'indirizzo, per esempio `https://spaceestate.github.io/Checkin/#scansione=prova`. Gli ospiti non la vedono. Serve a provare sui telefoni veri. È stato il valore sul branch `claude/scansione-documenti` dal 05/11 al 07/11/2026, per le prove del titolare nell'anteprima di Vercel. |
+| `'prova'` | La scansione compare solo aprendo il check-in con `#scansione=prova` in fondo all'indirizzo, per esempio `https://checkin-six-coral.vercel.app/#scansione=prova`. Gli ospiti non la vedono. Serve a provare sui telefoni veri. È stato il valore sul branch `claude/scansione-documenti` dal 05/11 al 07/11/2026, per le prove del titolare nell'anteprima di Vercel. |
 | `'attiva'` | La scansione compare a tutti. **È il valore attuale** (07/11/2026, decisione del titolare). |
 
 **Diagnosi per le prove sul telefono:** c'è stata dal 06 al 07/11/2026 (con `#scansione=prova&diagnosi` nell'indirizzo, sotto le foto
@@ -46,8 +46,8 @@ misure, tempi, zone e i **nomi** dei campi letti, mai i valori) ed è stata tolt
 con quella parola nell'indirizzo non compare nulla (prova nel browser «diagnosi tolta»). Per un caso difficile la si ricostruisce in
 locale, non nel sito.
 
-**Spegnimento d'emergenza (kill switch):** rimettere `'spenta'` (una riga) e aumentare `?v=` di `checkin.js` in `index.html`, copiando i due
-file in `public/`. Su GitHub Pages è online in un paio di minuti. Se i file della scansione non si scaricano (rete, file mancanti), il modulo mostra un
+**Spegnimento d'emergenza (kill switch):** rimettere `'spenta'` (una riga) in `public/checkin.js`: pubblicata la modifica, Vercel è
+aggiornato in un paio di minuti e chi apre il check-in ha subito la versione nuova (`docs/pubblicazione.md`). Se i file della scansione non si scaricano (rete, file mancanti), il modulo mostra un
 messaggio e si continua a mano: non serve altro.
 
 Il flag non può arrivare dal server: Vercel Hobby ammette al massimo 12 funzioni e il check-in le usa già tutte.

@@ -1010,7 +1010,6 @@ function bloccoUploadLato(ospiteNum, lato) {
 // Spegnimento d'emergenza: rimettere 'spenta'. Il codice della scansione (scansione/) si scarica quando si apre il passo di un
 // ospite; le librerie dell'OCR (circa 4,5 MB) solo alla prima foto da leggere.
 const SCANSIONE_DOCUMENTI = 'attiva';   // 07/11/2026: 'attiva', decisione del titolare dopo le prove ('prova' dal 05/11/2026)
-const SCANSIONE_VERSIONE = '20261107b';
 // letto subito: dopo il caricamento daAreaClienti() toglie il frammento «#…» dall'indirizzo
 const scansioneInProva = /(?:^#|&)scansione=prova(?:&|$)/.test(window.location.hash || '');
 
@@ -1037,7 +1036,7 @@ let moduloScansione = null, scansioneMancante = false;
 async function avviaScansione(n) {
   if (!document.getElementById(`scan-pannello-${n}`)) return;
   try {
-    if (!moduloScansione) moduloScansione = await import(`./scansione/scansione-documento.js?v=${SCANSIONE_VERSIONE}`);
+    if (!moduloScansione) moduloScansione = await import('./scansione/scansione-documento.js');
     moduloScansione.apri(n, {
       t, applicaTraduzioni, onCambioLingua, traduciPaese, traduciDocumento, stati, province, inputDocumento,
       numeroOspiti: () => numeroOspiti

@@ -60,8 +60,8 @@ L'elenco è `elenchi/comuni.js` (circa 240 KB, 80 KB compresso): si scarica dall
 primo tocco sul comune). Se non si scarica (rete), il comune torna un testo libero come prima: il check-in non si blocca.
 
 - **Fonte:** archivio dei comuni del pacchetto npm `codice-fiscale-it` 1.0.1, licenza MIT (`elenchi/LICENZA-codice-fiscale-it.txt`).
-- **Aggiornare:** `npm pack codice-fiscale-it@<versione>`, estrarre, `node elenchi/genera-comuni.cjs package/dist/data/comuni.json`; poi
-  aumentare `VERSIONE_ELENCHI` in `campi-elenco.js` e controllare le prove (`tests/scansione.test.mjs`: numero di comuni, province).
+- **Aggiornare:** `npm pack codice-fiscale-it@<versione>`, estrarre, `node public/elenchi/genera-comuni.cjs package/dist/data/comuni.json`; poi
+  controllare le prove (`tests/scansione.test.mjs`: numero di comuni, province). L'indirizzo nuovo lo dà da solo `build.mjs`.
 - **Province:** aggiunta «SU» (Sud Sardegna, dal 2016), che mancava nell'elenco del modulo: senza, i comuni di quella provincia non
   potevano avere la provincia compilata. Le sigle storiche già presenti (CI, OT, VS, OG) restano.
 

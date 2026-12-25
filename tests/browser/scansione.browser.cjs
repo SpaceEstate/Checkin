@@ -844,7 +844,7 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async c => { const s = await g(c); window.__flussi.push(s); return s; };
   };
-  const x = await apri({ scansione: 'attiva', dispositivo: 'Pixel 7', fotocamera: true, prima: 'fonts.css', initScript: registra });
+  const x = await apri({ scansione: 'attiva', dispositivo: 'Pixel 7', fotocamera: true, prima: 'apple-touch-icon.png', initScript: registra });
   const page = x.page;
   const fotocameraPronta = () => page.waitForFunction(() => { const v = document.querySelector('.fotocamera video'); return v && v.videoWidth > 0; }, null, { timeout: 15000 });
   const fotoNelCampo = lato => page.waitForFunction(lato => { const f = document.getElementById('ospite1_documento_' + lato).files[0]; return f && /^documento_ospite_1_.+\.jpg$/.test(f.name); }, lato, { timeout: 15000 });
@@ -907,7 +907,7 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     await attendiFine(page, 1, [1, 2]);      // le immagini della fotocamera finta non sono documenti: la lettura finisce lo stesso
     // 5) un altro «indietro» lascia il check-in, come sempre
     await page.goBack({ timeout: 10000 });
-    assert.match(page.url(), /\/fonts\.css$/);
+    assert.match(page.url(), /\/apple-touch-icon\.png$/);
     assert.deepEqual(x.errori, []);
   } finally { await x.chiudi(); }
 });

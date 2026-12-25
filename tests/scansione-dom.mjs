@@ -39,8 +39,8 @@ export function passiOspiti(root, numeroOspiti, opzioni) {
     URLSearchParams, URL, JSON, Math, Promise };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(root + '/i18n.js', 'utf8'), ctx, { filename: 'i18n.js' });
-  vm.runInContext(o.sorgente != null ? o.sorgente : fs.readFileSync(root + '/checkin.js', 'utf8'), ctx, { filename: 'checkin.js' });
+  vm.runInContext(fs.readFileSync(root + '/public/i18n.js', 'utf8'), ctx, { filename: 'i18n.js' });
+  vm.runInContext(o.sorgente != null ? o.sorgente : fs.readFileSync(root + '/public/checkin.js', 'utf8'), ctx, { filename: 'checkin.js' });
   vm.runInContext('numeroOspiti = ' + Number(numeroOspiti) + '; generaStepOspiti();', ctx);
   return inseriti.map(el => ({ id: el.id, className: el.className, html: el.innerHTML }));
 }

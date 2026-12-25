@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7a2e39">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Completa la registrazione per il tuo soggiorno a La Columbera">
+  <title>Check-in Ospiti · La Columbera</title>
+  <script>
+    // Il check-in sta su Vercel. Questa pagina serve solo ai link già mandati agli ospiti (spaceestate.github.io/Checkin/…) e porta con sé
+    // tutto ciò che segue «?» e «#»: prenotazione dell'area clienti, lingua, sessione del pagamento.
+    // index.html, successo-pagamento.html e 404.html sono la stessa pagina: la destinazione dipende dall'indirizzo aperto.
+    var DESTINAZIONE = 'https://checkin-six-coral.vercel.app/' + (/\/successo-pagamento(\.html)?\/?$/i.test(location.pathname) ? 'successo-pagamento.html' : '')
+      + location.search + location.hash;
+    location.replace(DESTINAZIONE);
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+      background: #faf5ec; color: #1e1917; font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+    a { color: #7a2e39; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <p>Il check-in di La Columbera ha un nuovo indirizzo.<br>The La Columbera check-in has a new address.<br>Der Check-in von La Columbera hat eine neue Adresse.<br><br>
+    <a id="vai" href="https://checkin-six-coral.vercel.app/">Apri il check-in · Open the check-in · Check-in öffnen</a></p>
+  <script>document.getElementById('vai').href = DESTINAZIONE;</script>
+</body>
+</html>

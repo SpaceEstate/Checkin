@@ -170,7 +170,7 @@ test('imposta di soggiorno (14/11/2026, conferma del titolare): 1,50 € a notte
   for (const [eta, atteso] of [[0, false], [3, false], [4, false], [13, false], [14, true], [15, true], [46, true], [NaN, false], [undefined, false]]) assert.equal(eSoggettoImposta(eta), atteso, String(eta));
   for (const [soggetti, notti, atteso] of [[1, 1, 1.5], [3, 3, 13.5], [2, 10, 30], [2, 11, 30], [2, 30, 30], [1, 14, 15], [0, 5, 0], [2, 0, 0], [1, '7', 10.5], [3, 'x', 0]]) assert.equal(totaleImposta(soggetti, notti), atteso, soggetti + ' ospiti, ' + notti + ' notti');
   // stessi valori nel modulo (checkin.js): una prova che li confronta, perché le due copie non divergano
-  const src = fs.readFileSync(new URL('../checkin.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../public/checkin.js', import.meta.url), 'utf8');
   const m = /const TASSA_PER_NOTTE = ([\d.]+), ETA_MINIMA_IMPOSTA = (\d+), NOTTI_MASSIME_IMPOSTA = (\d+);/.exec(src);
   assert.ok(m, 'costanti dell\'imposta in checkin.js');
   assert.deepEqual([+m[1], +m[2], +m[3]], [TASSA_PER_NOTTE, ETA_MINIMA_IMPOSTA, NOTTI_MASSIME_IMPOSTA], 'modulo e server hanno la stessa regola');
@@ -318,7 +318,7 @@ test('verifica prenotazione: il numero si trova anche scritto con spazi, punti o
 // ---- Pagamento nella pagina, lato browser (checkin.js) ----
 // La parte «PAGAMENTO NELLA PAGINA» di checkin.js si esegue in un contesto isolato con una pagina e uno Stripe.js finti: nessuna rete, nessun
 // browser. Lo Stripe finto si comporta come le Checkout Sessions «elements»: senza email nella sessione la conferma non riesce.
-const CHECKIN_JS = fs.readFileSync(new URL('../checkin.js', import.meta.url), 'utf8');
+const CHECKIN_JS = fs.readFileSync(new URL('../public/checkin.js', import.meta.url), 'utf8');
 function paginaPagamento({ emailSessione = null, caricamento = 'ok', esitoConferma = 'ok', rifiutaEmail = false } = {}) {
   const els = new Map(), log = { conferme: [], email: [], redirect: null, paginaStripe: 0, fetch: 0 };
   const el = id => {
@@ -454,14 +454,14 @@ test('pagamento nella pagina senza email nella sessione (il check-in non la chie
 });
 
 test('campo email del pagamento: nella pagina (prima dei campi della carta, tipo email, completamento automatico) e testi in it/en/de', () => {
-  const idx = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const idx = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const campo = (idx.match(/<input[^>]*id="pay-email"[^>]*>/) || [''])[0];
   assert.ok(campo, 'campo email nel riquadro del pagamento');
   for (const a of ['type="email"', 'autocomplete="email"', 'required']) assert.ok(campo.includes(a), a);
   assert.ok(idx.indexOf('id="pay-email-campo"') > idx.indexOf('id="pay-panel"') && idx.indexOf('id="pay-email-campo"') < idx.indexOf('id="pay-element"'), 'nel riquadro, prima dei campi della carta');
   const ctx = { window: {}, document: { querySelectorAll: () => [], documentElement: {}, addEventListener() {} }, localStorage: undefined, console };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(new URL('../i18n.js', import.meta.url), 'utf8') + '\n;this.__UI = I18N_UI;', ctx);
+  vm.runInContext(fs.readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8') + '\n;this.__UI = I18N_UI;', ctx);
   for (const l of ['it', 'en', 'de']) for (const k of ['pay.emailLabel', 'pay.emailNota', 'pay.emailManca', 'pay.emailNonValida'])
     assert.ok(typeof ctx.__UI[l][k] === 'string' && ctx.__UI[l][k].length > 0, l + ': ' + k);
 });

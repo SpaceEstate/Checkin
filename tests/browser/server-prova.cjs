@@ -1,13 +1,16 @@
-// tests/browser/server-prova.cjs — server LOCALE di prova del check-in: serve il sito così com'è (radice del repository) e
-// risponde al posto delle API del check-in (checkin-six-coral.vercel.app/api). Nessuna rete, nessun Stripe, nessun database,
-// nessuna email: i «salvataggi» restano in memoria per la durata della prova e si possono vedere in /prova/registro.
+// tests/browser/server-prova.cjs — server LOCALE di prova del check-in: serve il sito come lo pubblica Vercel (la copia costruita da
+// build.mjs, con le regole di cache di vercel.json) e risponde al posto delle API del check-in (checkin-six-coral.vercel.app/api).
+// Nessuna rete, nessun Stripe, nessun database, nessuna email: i «salvataggi» restano in memoria per la durata della prova e si
+// possono vedere in /prova/registro.
 //
 // Usato da tests/browser/scansione.browser.cjs (prove automatiche) e, a mano, per provare il flusso da ospite:
 //   node tests/browser/server-prova.cjs [porta] [spenta|prova|attiva]
 // poi aprire http://localhost:<porta>/  (prenotazione di prova: PROVA1).
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { createHash } = require('crypto');
 
 const ROOT = path.join(__dirname, '..', '..');
 const API = 'https://checkin-six-coral.vercel.app/api/';
@@ -16,6 +19,32 @@ const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
 
 const domani = () => new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+
+// Copie del sito costruite per le prove, in una cartella temporanea che sparisce alla fine del programma.
+const COPIE = fs.mkdtempSync(path.join(os.tmpdir(), 'checkin-prova-'));
+process.on('exit', () => fs.rmSync(COPIE, { recursive: true, force: true }));
+let copie = 0;
+const pronte = new Map();
+// Costruisce il sito con build.mjs. scansione: valore del flag SCANSIONE_DOCUMENTI; trasforma(file, testo): modifica un file della
+// fonte (per simulare una versione nuova). Restituisce la cartella.
+async function costruisciSito({ scansione = 'attiva', trasforma } = {}) {
+  if (!trasforma && pronte.has(scansione)) return pronte.get(scansione);
+  const { costruisci } = await import(path.join(ROOT, 'build.mjs')), destinazione = path.join(COPIE, String(++copie));
+  costruisci({ destinazione, trasforma: (f, testo) => {
+    const t = f === 'checkin.js' ? testo.replace(/const SCANSIONE_DOCUMENTI = '[a-z]+';/, "const SCANSIONE_DOCUMENTI = '" + scansione + "';") : testo;
+    return trasforma ? trasforma(f, t) : t;
+  } });
+  if (!trasforma) pronte.set(scansione, destinazione);
+  return destinazione;
+}
+
+// Intestazioni di Vercel per un file del sito: quelle di vercel.json e, se non dicono altro, «ricontrolla sempre».
+const REGOLE = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).headers.map(h => [new RegExp('^' + h.source + '$'), h.headers]);
+function intestazioni(percorso) {
+  const h = { 'Cache-Control': 'public, max-age=0, must-revalidate' };
+  for (const [re, elenco] of REGOLE) if (re.test(percorso)) for (const x of elenco) h[x.key] = x.value;
+  return h;
+}
 
 // Risposte finte delle API (le stesse per le prove automatiche e per la prova a mano).
 function creaApi(stato) {
@@ -61,8 +90,9 @@ function paginaFinta(stato) {
 }
 
 async function avvia(opzioni) {
-  const o = Object.assign({ porta: 0, scansione: 'attiva', inietta: false }, opzioni || {});
-  const stato = { richiesteApi: [], salvataggi: [], file: [], base: '' };
+  const o = Object.assign({ porta: 0, scansione: 'attiva', inietta: false, trasforma: undefined }, opzioni || {});
+  const stato = { richiesteApi: [], salvataggi: [], file: [], mancanti: [], base: '' };
+  let sito = await costruisciSito(o);
   const api = creaApi(stato);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -82,19 +112,18 @@ async function avvia(opzioni) {
       }
       let rel = decodeURIComponent(url.pathname);
       if (rel.endsWith('/')) rel += 'index.html';
-      const file = path.normalize(path.join(ROOT, rel));
-      if (!file.startsWith(ROOT + path.sep) || /[\\/]\.(git|github)[\\/]/.test(file) || /[\\/](api|tests|node_modules)[\\/]/.test(path.relative(ROOT, file).replace(/^/, '/'))) {
-        res.writeHead(404); return res.end();
+      const file = path.normalize(path.join(sito, rel)), ext = path.extname(file).toLowerCase(), testate = intestazioni(url.pathname);
+      if (!file.startsWith(sito + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        stato.mancanti.push(rel);
+        res.writeHead(404, testate); return res.end();      // come Vercel: le regole di cache valgono anche per i file che non ci sono
       }
-      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
       stato.file.push(rel);
       let corpo = fs.readFileSync(file);
-      const ext = path.extname(file).toLowerCase();
-      if (rel === '/checkin.js') {
-        corpo = Buffer.from(corpo.toString('utf8').replace(/const SCANSIONE_DOCUMENTI = '[a-z]+';/, "const SCANSIONE_DOCUMENTI = '" + o.scansione + "';"));
-      }
       if (o.inietta && ext === '.html') corpo = Buffer.from(corpo.toString('utf8').replace('<head>', '<head>' + DEVIATORE));
-      res.writeHead(200, { 'Content-Type': TIPI[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      const etag = '"' + createHash('sha1').update(corpo).digest('hex') + '"';
+      Object.assign(testate, { 'Content-Type': TIPI[ext] || 'application/octet-stream', ETag: etag });
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, testate); return res.end(); }
+      res.writeHead(200, testate);
       res.end(corpo);
     } catch (e) {
       res.writeHead(500); res.end();
@@ -102,10 +131,11 @@ async function avvia(opzioni) {
   });
   await new Promise(ok => server.listen(o.porta, '127.0.0.1', ok));
   stato.base = 'http://127.0.0.1:' + server.address().port + '/';
-  return { url: stato.base, stato, api, chiudi: () => new Promise(ok => server.close(ok)) };
+  // pubblica(opzioni): mette in rete una versione nuova, tutta insieme come fa Vercel
+  return { url: stato.base, stato, api, pubblica: async nuova => { sito = await costruisciSito(Object.assign({ scansione: o.scansione }, nuova)); }, chiudi: () => new Promise(ok => server.close(ok)) };
 }
 
-module.exports = { avvia, API };
+module.exports = { avvia, API, costruisciSito };
 
 if (require.main === module) {
   const porta = parseInt(process.argv[2], 10) || 8765, scansione = process.argv[3] || 'prova';
