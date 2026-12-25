@@ -42,7 +42,7 @@ L'informativa del sito di La Columbera (`privacy.html`, in un altro repository) 
 | `STRIPE_PUBLISHABLE_KEY` | **Nuova.** Campi della carta nella pagina. Stripe → Sviluppatori → Chiavi API → «Chiave pubblicabile» (`pk_live_…`; per le prove `pk_test_…`). Deve essere dello stesso tipo di `STRIPE_SECRET_KEY` (stesso account Stripe del sito, quindi è la stessa chiave pubblicabile già messa nel progetto La Columbera). Senza, con un formato sbagliato o di tipo diverso, si paga sulla pagina di Stripe come prima |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Invariate |
 
-Il webhook su Stripe non cambia (`/api/stripeWebhook`, evento `checkout.session.completed`). Per Apple Pay nella pagina va registrato su Stripe → Impostazioni → Domini dei metodi di pagamento anche il dominio del check-in (`spaceestate.github.io` e `checkin-six-coral.vercel.app`).
+Il webhook su Stripe non cambia (`/api/stripeWebhook`, evento `checkout.session.completed`). Per Apple Pay nella pagina va registrato su Stripe → Impostazioni → Domini dei metodi di pagamento anche il dominio del check-in, `checkin-six-coral.vercel.app` (fino al dicembre 2026 anche `spaceestate.github.io`, che ora non serve più).
 
 I campi della carta nella pagina usano la versione delle API `2026-08-26.dahlia` (la stessa del sito) solo per creare quella sessione: webhook, `get-session` e pagina di Stripe restano sulla versione della libreria di questo progetto.
 

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
-const { avvia, API } = require('./server-prova.cjs');
+const { avvia, nomeApi } = require('./server-prova.cjs');
 const { pdfDaJpeg, pdfUnaFotoPerPagina, pdfA4FronteRetro, dimensioniJpeg } = require('./pdf-di-prova.cjs');
 
 const DOC = path.join(__dirname, 'documenti-sintetici');
@@ -44,8 +44,8 @@ async function apri({ scansione = 'attiva', hash = '', mobile = false, initScrip
   context.on('request', r => rete.push({ metodo: r.method(), url: r.url(), corpo: r.postData() || '' }));
   page.on('console', m => console_.push(m.text()));
   page.on('pageerror', e => errori.push(e.message));
-  await context.route(API + '**', async route => {
-    const nome = route.request().url().slice(API.length).split('?')[0];
+  await context.route(u => nomeApi(u.href) !== '', async route => {
+    const nome = nomeApi(route.request().url());
     const corpo = route.request().postData() ? JSON.parse(route.request().postData()) : {};
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(await srv.api(nome, corpo)) });
   });
@@ -287,9 +287,9 @@ test('flusso completo con la scansione: CIE del responsabile, passaporto e carta
     assert.deepEqual([dati.ospiti[0].tipoDocumento, dati.ospiti[0].numeroDocumento, dati.ospiti[0].luogoRilascio], ["CARTA IDENTITA' ELETTRONICA", 'CA12345XY', 'Italia']);
     // 3) rete: nessun dominio esterno; nessuna immagine in nessuna richiesta, tranne i due documenti del responsabile nel salvataggio
     const host = new URL(x.srv.url).host;
-    const esterni = x.rete.filter(r => { const u = new URL(r.url); return u.protocol !== 'data:' && u.host !== host && !r.url.startsWith(API); });
+    const esterni = x.rete.filter(r => { const u = new URL(r.url); return u.protocol !== 'data:' && u.host !== host; });
     assert.deepEqual(esterni.map(r => r.url), [], 'richieste ad altri domini');
-    const salvataggio = x.rete.filter(r => r.url === API + 'salva-dati-temporanei');
+    const salvataggio = x.rete.filter(r => nomeApi(r.url) === 'salva-dati-temporanei');
     assert.equal(salvataggio.length, 1);
     const corpo = JSON.parse(salvataggio[0].corpo);
     const immagini = JSON.stringify(corpo).match(/data:image\//g) || [];
@@ -300,8 +300,8 @@ test('flusso completo con la scansione: CIE del responsabile, passaporto e carta
     const pezzi = ['passaporto-de.jpg', 'carta-cartacea-it.jpg'].flatMap(f => { const b = fs.readFileSync(file(f)).toString('base64'); return [0.4, 0.6, 0.8].map(q => b.slice(Math.floor(b.length * q), Math.floor(b.length * q) + 120)); });
     for (const r of x.rete) {
       for (const pezzo of pezzi) assert.ok(!r.corpo.includes(pezzo), 'foto di un ospite in una richiesta: ' + r.url);
-      if (r.url.startsWith(API) && r.url !== API + 'salva-dati-temporanei') assert.ok(!/data:image|\/9j\//.test(r.corpo), 'immagine in ' + r.url);
-      if (r.metodo !== 'GET') assert.ok(r.url.startsWith(API), 'invio di dati fuori dalle API del check-in: ' + r.url);
+      if (nomeApi(r.url) && nomeApi(r.url) !== 'salva-dati-temporanei') assert.ok(!/data:image|\/9j\//.test(r.corpo), 'immagine in ' + r.url);
+      if (r.metodo !== 'GET') assert.ok(nomeApi(r.url), 'invio di dati fuori dalle API del check-in: ' + r.url);
     }
     fs.writeFileSync(path.join(RISULTATI, 'rete-flusso-completo.json'), JSON.stringify(x.rete.map(r => ({ metodo: r.metodo, url: r.url.replace(x.srv.url, '/'), byteInviati: r.corpo.length,
       immaginiNelCorpo: (r.corpo.match(/data:image\//g) || []).length })), null, 1));

@@ -469,7 +469,7 @@
             for (const attesa of [0, 1500, 3000]) {
                 if (attesa) await new Promise(ok => setTimeout(ok, attesa));
                 try {
-                    const response = await fetch(`https://checkin-six-coral.vercel.app/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`, {
+                    const response = await fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`, {
                         method: 'GET',
                         headers: {
                             'Accept': 'application/json'
@@ -503,7 +503,7 @@
     // Rete di sicurezza: se il webhook di Stripe non fosse arrivato, questa chiamata fa elaborare comunque il check-in. È la stessa
     // elaborazione del webhook ed è idempotente (se è già stata fatta non cambia nulla). Silenziosa: l'ospite non vede nulla.
     if (!sessionId.startsWith('test_session_')) {
-        fetch(`https://checkin-six-coral.vercel.app/api/get-session?session_id=${encodeURIComponent(sessionId)}&elabora=1`, { method: 'GET', keepalive: true }).catch(() => {});
+        fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&elabora=1`, { method: 'GET', keepalive: true }).catch(() => {});
     }
 
     try {
@@ -544,7 +544,7 @@
             let codici = null;
             if (sessionId) {
                 try {
-                    const resp = await fetch(`https://checkin-six-coral.vercel.app/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`);
+                    const resp = await fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`);
                     if (resp.ok) {
                         const dati = await resp.json();
                         codici = dati.codiciCassetta;

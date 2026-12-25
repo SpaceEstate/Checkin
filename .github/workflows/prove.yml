@@ -85,3 +85,16 @@ jobs:
           set -o pipefail
           node --test tests/browser/modulo.browser.cjs | tee /tmp/prove-modulo.txt
           grep -q "^# skipped 0$" /tmp/prove-modulo.txt || { echo "::error::alcune prove del modulo sono state saltate"; exit 1; }
+
+      # Dal primo passo alla pagina finale con le funzioni vere del server (api/); Stripe, database, foglio ed email sono finti.
+      - name: Librerie (versioni di api/package-lock.json)
+        working-directory: api
+        run: npm ci --no-audit --no-fund
+
+      - name: Prove del percorso completo nel browser
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          set -o pipefail
+          node --test tests/browser/percorso.browser.cjs | tee /tmp/prove-percorso.txt
+          grep -q "^# skipped 0$" /tmp/prove-percorso.txt || { echo "::error::alcune prove del percorso sono state saltate"; exit 1; }

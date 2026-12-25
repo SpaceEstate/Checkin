@@ -19,10 +19,8 @@
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="checkin.css">
 
-  <!-- Preconnect solo al backend del check-in. Niente preconnect verso Stripe: Stripe.js si carica solo quando l'ospite preme
-       «Continua al pagamento» e il browser non deve collegarsi a server di terzi prima che l'ospite scelga di pagare. -->
-  <link rel="preconnect" href="https://checkin-six-coral.vercel.app">
-  <link rel="dns-prefetch" href="https://checkin-six-coral.vercel.app">
+  <!-- Niente preconnect verso Stripe: Stripe.js si carica solo quando l'ospite preme «Continua al pagamento» e il browser non deve
+       collegarsi a server di terzi prima che l'ospite scelga di pagare. -->
 </head>
 <body>
   <div class="container">

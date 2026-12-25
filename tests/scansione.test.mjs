@@ -41,7 +41,26 @@ test('scansione spenta: i passi degli ospiti sono identici a quelli di prima (1,
   }
 });
 
-test('le funzioni del percorso di oggi (documento del responsabile, validazioni, pagamento) sono quelle di prima', () => {
+// Modifiche volute alle funzioni bloccate, una per una: [com'è adesso, com'era prima, perché]. Tolte quelle, la funzione deve essere identica.
+const MODIFICHE_DICHIARATE = {
+  procediAlPagamento: [
+    [`        // da un'anteprima di Vercel il server non registra nulla (api/_sito.js): l'ospite va mandato all'indirizzo ufficiale
+        errHttp.code = /"codice":"anteprima"/.test(errorText) ? 'ANTEPRIMA' : 'SALVATAGGIO_FALLITO';
+`, `        errHttp.code = 'SALVATAGGIO_FALLITO';
+`, '25/12/2026: dalle anteprime non si registrano check-in; il messaggio deve dire perché e dove andare'],
+    [`      case 'ANTEPRIMA':
+        errorMessage = t('payment.anteprima');
+        break;
+`, '', '25/12/2026: vedi sopra']
+  ],
+  creaLinkPagamentoConSessionId: [
+    [`      // si torna all'indirizzo da cui l'ospite è partito (il server accetta solo quelli del check-in: api/_sito.js)
+      successUrl: \`\${new URL('successo-pagamento.html', window.location.href).href}?session_id=`, `      successUrl: \`https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id=`,
+    '25/12/2026: il vecchio indirizzo non esisterà più; dopo il pagamento si torna da dove si è partiti']
+  ]
+};
+
+test('le funzioni del percorso di oggi (documento del responsabile, validazioni, pagamento) sono quelle di prima, tolte le modifiche dichiarate', () => {
   const src = read('public/checkin.js');
   for (const f of FUNZIONI_INVARIATE) {
     let c = corpoFunzione(src, f);
@@ -66,8 +85,13 @@ test('le funzioni del percorso di oggi (documento del responsabile, validazioni,
       assert.equal((c.match(X_TOGLI) || []).length, 1, 'bloccoUploadLato: la ✕ del riquadro');
       c = c.replace(X_TOGLI, '');
     }
+    for (const [adesso, prima, perche] of MODIFICHE_DICHIARATE[f] || []) {
+      assert.equal(c.split(adesso).length, 2, f + ': modifica dichiarata non trovata (' + perche + ')');
+      c = c.replace(adesso, () => prima);
+    }
     assert.equal(sha(c), ATTUALI.funzioni[f].sha256, f + ': funzione modificata');
   }
+  for (const f of Object.keys(MODIFICHE_DICHIARATE)) assert.ok(FUNZIONI_INVARIATE.includes(f), f);
 });
 
 // ---- Librerie ospitate nel sito ----

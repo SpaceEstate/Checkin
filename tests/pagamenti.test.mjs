@@ -366,12 +366,12 @@ function paginaPagamento({ emailSessione = null, caricamento = 'ok', esitoConfer
   const ctx = {
     console: { log() {}, warn() {}, error() {} }, URL, JSON, Promise, Error, Object, String, Math, encodeURIComponent,
     setTimeout: () => 0, clearTimeout: () => {},
-    window: { Stripe: StripeFinto, location: { href: 'https://spaceestate.github.io/Checkin/index.html' } },
+    window: { Stripe: StripeFinto, location: { href: 'https://checkin-six-coral.vercel.app/index.html' } },
     document: { getElementById: el, querySelector: () => null, addEventListener() {}, createElement: () => ({}), head: { appendChild() {} } },
     t: (k, p) => k + (p ? ' ' + JSON.stringify(p) : ''), getLingua: () => 'it', calcolaTotale: () => 13.5, numeroNotti: 3, showNotification: m => { log.notifica = m; },
     fetch: () => { log.fetch++; throw new Error('nessuna chiamata al server da qui'); }
   };
-  ctx.window.location = { set href(u) { log.redirect = u; }, get href() { return 'https://spaceestate.github.io/Checkin/index.html'; } };
+  ctx.window.location = { set href(u) { log.redirect = u; }, get href() { return 'https://checkin-six-coral.vercel.app/index.html'; } };
   vm.createContext(ctx);
   const i = CHECKIN_JS.indexOf('// === PAGAMENTO NELLA PAGINA'), j = CHECKIN_JS.indexOf('\nfunction gestisciRitornoStripe');
   assert.ok(i > 0 && j > i, 'sezione del pagamento nella pagina trovata in checkin.js');

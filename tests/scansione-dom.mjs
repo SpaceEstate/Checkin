@@ -30,7 +30,7 @@ export function passiOspiti(root, numeroOspiti, opzioni) {
   };
   const lingua = o.lingua || 'it';
   const localStorage = { getItem: () => lingua, setItem() {} };
-  const location = { hash: o.hash || '', search: '', href: 'https://spaceestate.github.io/Checkin/' + (o.hash || ''), pathname: '/Checkin/', hostname: 'spaceestate.github.io' };
+  const location = { hash: o.hash || '', search: '', href: 'https://checkin-six-coral.vercel.app/' + (o.hash || ''), pathname: '/', hostname: 'checkin-six-coral.vercel.app' };
   class DataFissa extends Date { constructor(...a) { if (a.length) super(...a); else super(OGGI); } static now() { return OGGI; } }
   const silenzioso = { log() {}, warn() {}, error() {}, info() {} };
   // come nel browser, `window` è l'oggetto globale (checkin.js definisce molte funzioni come window.nome = function ...)

@@ -9,7 +9,7 @@ window.datiPrecompilati = false; // Flag globale per dati pre-compilati
 // il sito di La Columbera ci riconosce il check-in fatto per quella prenotazione (area clienti: riquadro «Check-in completato» e codice della cassetta).
 let numeroPrenotazioneVerificato = '';
  
-const API_BASE_URL = 'https://checkin-six-coral.vercel.app/api';
+const API_BASE_URL = '/api';      // il server che ha dato la pagina: indirizzo ufficiale, anteprima o prova che sia
 
 // === SELEZIONE APPARTAMENTO (checkbox al posto del vecchio <select multiple>) ===
 // NOTA: questa sezione prima conteneva anche aggiornaAppartamentiSelezionati()
@@ -1744,7 +1744,8 @@ window.procediAlPagamento = async function() {
         const errorText = await salvataggioResponse.text();
         console.error('❌ Errore HTTP salvataggio:', salvataggioResponse.status, errorText);
         const errHttp = new Error('Salvataggio fallito (HTTP ' + salvataggioResponse.status + ')');
-        errHttp.code = 'SALVATAGGIO_FALLITO';
+        // da un'anteprima di Vercel il server non registra nulla (api/_sito.js): l'ospite va mandato all'indirizzo ufficiale
+        errHttp.code = /"codice":"anteprima"/.test(errorText) ? 'ANTEPRIMA' : 'SALVATAGGIO_FALLITO';
         throw errHttp;
       }
       
@@ -1792,6 +1793,9 @@ window.procediAlPagamento = async function() {
         break;
       case 'SALVATAGGIO_FALLITO':
         errorMessage = t('payment.salvataggioFallito');
+        break;
+      case 'ANTEPRIMA':
+        errorMessage = t('payment.anteprima');
         break;
       case 'DOCUMENTO_TROPPO_GRANDE': {
         const suggerimento = error.tipoSuggerimento === 'pdf'
@@ -2137,7 +2141,8 @@ async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
       })),
       tempSessionId: tempSessionId,
       numeroPrenotazione: numeroPrenotazioneVerificato || undefined,
-      successUrl: `https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}&temp_session=${tempSessionId}&lang=${getLingua()}`,
+      // si torna all'indirizzo da cui l'ospite è partito (il server accetta solo quelli del check-in: api/_sito.js)
+      successUrl: `${new URL('successo-pagamento.html', window.location.href).href}?session_id={CHECKOUT_SESSION_ID}&temp_session=${tempSessionId}&lang=${getLingua()}`,
       cancelUrl: `${window.location.href}?canceled=true`,
       ui: 'elements' // campi della carta nella pagina, se il server ha la chiave pubblicabile; altrimenti risponde con la pagina di Stripe
     };

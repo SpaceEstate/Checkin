@@ -1,5 +1,5 @@
 // tests/browser/server-prova.cjs — server LOCALE di prova del check-in: serve il sito come lo pubblica Vercel (la copia costruita da
-// build.mjs, con le regole di cache di vercel.json) e risponde al posto delle API del check-in (checkin-six-coral.vercel.app/api).
+// build.mjs, con le regole di cache di vercel.json) e risponde a /api/… al posto delle funzioni vere.
 // Nessuna rete, nessun Stripe, nessun database, nessuna email: i «salvataggi» restano in memoria per la durata della prova e si
 // possono vedere in /prova/registro.
 //
@@ -13,7 +13,8 @@ const path = require('path');
 const { createHash } = require('crypto');
 
 const ROOT = path.join(__dirname, '..', '..');
-const API = 'https://checkin-six-coral.vercel.app/api/';
+// Nome della funzione del server chiamata da un indirizzo («verifica-prenotazione»…), '' se non è una chiamata al server.
+const nomeApi = indirizzo => (/^\/api\/([a-zA-Z-]+)$/.exec(new URL(indirizzo).pathname) || ['', ''])[1];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -69,9 +70,6 @@ function creaApi(stato) {
   };
 }
 
-// Nella prova a mano il sito chiama le API vere: questo frammento, aggiunto SOLO dal server di prova, le devia sulle risposte finte.
-const DEVIATORE = `<script>(function(){var f=window.fetch;window.fetch=function(u,o){if(typeof u==='string'&&u.indexOf(${JSON.stringify(API)})===0){u='/prova/api/'+u.slice(${API.length}).split('?')[0];}return f.call(this,u,o);};})();</script>`;
-
 function paginaFinta(stato) {
   const ultimo = stato.salvataggi[stato.salvataggi.length - 1];
   const dati = ultimo && ultimo.minimizzato && ultimo.minimizzato.dati;
@@ -90,18 +88,17 @@ function paginaFinta(stato) {
 }
 
 async function avvia(opzioni) {
-  const o = Object.assign({ porta: 0, scansione: 'attiva', inietta: false, trasforma: undefined }, opzioni || {});
+  const o = Object.assign({ porta: 0, scansione: 'attiva', trasforma: undefined }, opzioni || {});
   const stato = { richiesteApi: [], salvataggi: [], file: [], mancanti: [], base: '' };
   let sito = await costruisciSito(o);
   const api = creaApi(stato);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
-      if (url.pathname.startsWith('/prova/api/')) {
-        if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      if (nomeApi(url.href)) {
         let corpo = '';
         for await (const c of req) corpo += c;
-        const r = await api(url.pathname.slice('/prova/api/'.length), corpo ? JSON.parse(corpo) : {});
+        const r = await api(nomeApi(url.href), corpo ? JSON.parse(corpo) : {});
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify(r));
       }
@@ -118,8 +115,7 @@ async function avvia(opzioni) {
         res.writeHead(404, testate); return res.end();      // come Vercel: le regole di cache valgono anche per i file che non ci sono
       }
       stato.file.push(rel);
-      let corpo = fs.readFileSync(file);
-      if (o.inietta && ext === '.html') corpo = Buffer.from(corpo.toString('utf8').replace('<head>', '<head>' + DEVIATORE));
+      const corpo = fs.readFileSync(file);
       const etag = '"' + createHash('sha1').update(corpo).digest('hex') + '"';
       Object.assign(testate, { 'Content-Type': TIPI[ext] || 'application/octet-stream', ETag: etag });
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, testate); return res.end(); }
@@ -135,11 +131,11 @@ async function avvia(opzioni) {
   return { url: stato.base, stato, api, pubblica: async nuova => { sito = await costruisciSito(Object.assign({ scansione: o.scansione }, nuova)); }, chiudi: () => new Promise(ok => server.close(ok)) };
 }
 
-module.exports = { avvia, API, costruisciSito };
+module.exports = { avvia, nomeApi, costruisciSito };
 
 if (require.main === module) {
   const porta = parseInt(process.argv[2], 10) || 8765, scansione = process.argv[3] || 'prova';
-  avvia({ porta, scansione, inietta: true }).then(s => {
+  avvia({ porta, scansione }).then(s => {
     process.stdout.write('Check-in di prova su ' + s.url + (scansione === 'prova' ? '#scansione=prova' : '') + ' (scansione: ' + scansione + ', prenotazione di prova PROVA1)\n');
   });
 }
