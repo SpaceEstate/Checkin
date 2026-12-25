@@ -39,6 +39,9 @@ questa domanda** (limite di Safari): lì protegge solo il gesto «indietro», ch
   schermo a ogni passo e lo scorrimento durava mezzo secondo: un tocco nel frattempo lo fermava a metà.
 - Per 0,4 secondi il passo nuovo non si può toccare (`.appena-aperto`): il secondo tocco di un doppio tocco su «Avanti» apriva la fotocamera o un
   campo.
+- **I passi degli ospiti sono pronti prima del tocco** (`preparaStepOspiti`): si creano uno alla volta, appena si sa quanti ospiti sono, mentre si
+  compila il primo passo. Prima si creavano tutti al tocco su «Avanti», e gli elenchi dei paesi si traducevano due volte: su un telefono lento
+  (CPU 4 volte più lenta), con nove ospiti, «Ospite 1» si apriva in 0,47 secondi e il riepilogo in 0,32; ora in 0,14 e 0,18.
 - «Passo 1 di 3» è scritto in `index.html` e c'è dal primo istante. Prima l'etichetta compariva solo al secondo passo e spostava tutto di una riga.
 
 ## Telefoni stretti, tacca e rotazione
@@ -68,5 +71,5 @@ finale vedi `docs/pagamento.md`, «Pagina di esito».
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): quattordici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): quindici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

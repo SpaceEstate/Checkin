@@ -1182,24 +1182,38 @@ async function avviaScansione(n) {
   }
 }
 
+// Un lavoro che può aspettare: si fa quando il telefono è libero (dove il browser non lo sa dire, come su molti iPhone, dopo «altrimenti» ms)
+const quandoLibero = (f, altrimenti) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 5000 }) : setTimeout(f, altrimenti));
+
 // File che servono dai passi degli ospiti in poi: il codice della scansione e l'elenco dei comuni (circa 120 KB in tutto). Si scaricano appena
 // la pagina è aperta e il telefono non ha altro da fare: al passo «Ospite 1» sono già qui, senza attese, e una pagina rimasta aperta mentre il
 // sito si aggiorna non chiede più file della versione di prima, che in rete non ci sono più. Se non arrivano si riprova a quel passo.
 function preparaFile() {
-  if (scansioneDisponibile()) caricaScansione().catch(() => {});
+  if (scansioneDisponibile()) caricaScansione().then(preparaStepOspiti, () => {});
   if (window.ElencoComuni) window.ElencoComuni.carica();
 }
-window.addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1000)))(preparaFile, { timeout: 5000 }));
+window.addEventListener('load', () => quandoLibero(preparaFile, 1000));
 window.addEventListener('online', () => { if (scansioneMancante && currentStep >= 2) avviaScansione(currentStep - 1); });
 
 // === GENERAZIONE STEP OSPITI ===
-function generaStepOspiti() {
+// Si preparano appena l'ospite sceglie quanti sono (o lo dice la prenotazione), uno alla volta e quando il telefono non ha altro da fare: al tocco
+// su «Avanti» sono già pronti. Prima si creavano tutti in quel momento e con nove ospiti un telefono lento restava fermo mezzo secondo. È solo
+// un anticipo: ciò che manca lo crea, come sempre, il tocco su «Avanti» (prossimoStep, validaStep1).
+function preparaStepOspiti() {
+  const ospiti = parseInt(document.getElementById('numero-ospiti').value, 10) || 0;
+  if (!ospiti || document.getElementById(`step-${ospiti + 1}`) || (scansioneDisponibile() && !moduloScansione)) return;
+  generaStepOspiti(ospiti, 1);
+  quandoLibero(preparaStepOspiti, 50);
+}
+
+function generaStepOspiti(ospiti = numeroOspiti, quanti = ospiti) {
   const form = document.getElementById('checkin-form');
   const stepFinal = document.getElementById('step-final');
   if (!form || !stepFinal) return;
   
-  for (let i = 1; i <= numeroOspiti; i++) {
+  for (let i = 1; i <= ospiti && quanti > 0; i++) {
     if (document.getElementById(`step-${i + 1}`)) continue;      // passo già creato: resta com'è, con i dati già scritti
+    quanti--;
     const stepDiv = document.createElement('div');
     stepDiv.className = 'step';
     stepDiv.id = `step-${i + 1}`;
@@ -1322,8 +1336,8 @@ ${bloccoUploadLato(1, 'retro')}
       
       <div class="button-group">
         <button type="button" class="btn btn-secondary" onclick="indietroStep()" data-i18n="guest.backBtn">← Indietro</button>
-        <button type="button" class="btn btn-primary" onclick="prossimoStep()" data-i18n="${i === numeroOspiti ? 'guest.nextBtnSummary' : 'guest.nextBtnMore'}">
-          ${i === numeroOspiti ? t('guest.nextBtnSummary') : t('guest.nextBtnMore')}
+        <button type="button" class="btn btn-primary" onclick="prossimoStep()" data-i18n="${i === ospiti ? 'guest.nextBtnSummary' : 'guest.nextBtnMore'}">
+          ${i === ospiti ? t('guest.nextBtnSummary') : t('guest.nextBtnMore')}
         </button>
       </div>
     `;
@@ -1336,16 +1350,16 @@ ${bloccoUploadLato(1, 'retro')}
     if (i === 1) aggiornaObbligoRetro(1);
     if (scansioneDisponibile()) avviaScansione(i);
   }
-  aggiornaPulsantiOspiti();
+  aggiornaPulsantiOspiti(ospiti);
 }
 
 // Il pulsante «avanti» dei passi degli ospiti: «Vai al riepilogo» sull'ultimo, «Prossimo ospite» sugli altri. Il numero di ospiti
 // può cambiare tornando al passo 1: prima il testo restava quello del momento in cui il passo era stato creato.
-function aggiornaPulsantiOspiti() {
+function aggiornaPulsantiOspiti(ospiti) {
   for (let i = 1; ; i++) {
     const btn = document.querySelector(`#step-${i + 1} .button-group .btn-primary`);
     if (!btn) break;
-    const chiave = i === numeroOspiti ? 'guest.nextBtnSummary' : 'guest.nextBtnMore';
+    const chiave = i === ospiti ? 'guest.nextBtnSummary' : 'guest.nextBtnMore';
     if (btn.getAttribute('data-i18n') !== chiave) {
       btn.setAttribute('data-i18n', chiave);
       btn.textContent = t(chiave);
@@ -1465,7 +1479,8 @@ function preparaRiepilogo() {
   // generaStepOspiti(); qui mancava, quindi al primo caricamento del
   // riepilogo (non solo al cambio lingua) il testo statico restava in
   // italiano anche con EN/DE selezionato.
-  applicaTraduzioni(document);
+  // Solo questo passo: gli altri sono già tradotti, e con nove ospiti rifare anche i loro elenchi dei paesi bloccava il telefono.
+  applicaTraduzioni(document.getElementById('step-final'));
 }
 
 // === FUNZIONE DI DEBUG ===
@@ -2926,6 +2941,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       }
     });
+    numeroOspitiSelect.addEventListener('change', () => quandoLibero(preparaStepOspiti, 50));
   }
   
   // Campo data digitabile (GG/MM/AAAA + bottone calendario): su tutti i dispositivi

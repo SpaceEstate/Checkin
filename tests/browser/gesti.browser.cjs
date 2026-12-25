@@ -566,3 +566,54 @@ test('pagina finale: niente salta quando arrivano i dati; server guasto o muto: 
     assert.deepEqual([letture, (await visto(p)).riprova], [1, false]);
   } finally { await x.chiudi(); }
 });
+
+// ---- Passi degli ospiti ----
+
+test('passi degli ospiti: pronti prima del tocco su «Avanti», uno alla volta e senza che si veda nulla; cambiando lingua o numero di ospiti restano giusti; se il codice della scansione non arriva li crea il tocco, come prima', async () => {
+  const passi = p => p.evaluate(() => [...document.querySelectorAll('.step')].map(s => s.id).filter(id => /^step-([2-9]|10)$/.test(id)).length);
+  const scegli = async (p, ospiti) => {
+    await soggiornoAMano(p, { ospiti: 1 });
+    if (ospiti > 5 && !(await p.isChecked('.apartment-checkbox[value*="Corte"]'))) await p.click('.apartment-chip:has(input[value*="Corte"])');
+    await p.selectOption('#numero-ospiti', String(ospiti)); await p.selectOption('#tipo-gruppo', 'famiglia');
+  };
+  let x = await apri({ contesto: IPHONE, scansione: 'attiva' }), p = x.page;
+  try {
+    await p.click('.no-booking-link'); await p.waitForSelector('#step-1.active');
+    // nessun compito lungo: si contano i passi creati in ogni compito (setTimeout e simili) della pagina
+    await p.evaluate(() => { window.__insieme = []; new MutationObserver(l => window.__insieme.push(l.flatMap(m => [...m.addedNodes]).filter(n => /^step-/.test(n.id || '')).length)).observe(document.getElementById('checkin-form'), { childList: true }); });
+    await scegli(p, 9);
+    await p.waitForSelector('#step-10', { state: 'attached', timeout: 5000 });
+    assert.equal(await p.evaluate(() => Math.max(...window.__insieme)), 1, 'un passo alla volta');
+    assert.deepEqual([await passoAttivo(p), await p.locator('.notification.error').count()], ['step-1', 0]);
+    // altra lingua prima del tocco: i passi già pronti si traducono con il resto della pagina
+    await p.evaluate(() => impostaLingua('de'));
+    await p.evaluate(() => { window.__insieme.length = 0; });
+    await avanti(p, 'step-1', 'step-2');
+    assert.equal(await p.evaluate(() => window.__insieme.length), 0, 'al tocco non resta niente da creare');
+    assert.equal(await passi(p), 9);
+    assert.match(await p.textContent('#step-2 .step-title'), /^Gast 1/);
+    assert.equal(await p.getAttribute('#step-2 .combo-testo', 'placeholder'), 'Geschlecht wählen');
+    assert.equal(await p.evaluate(() => document.querySelector('[name="ospite9_cittadinanza"] option[value="Germania"]').textContent), 'Deutschland');
+    await p.evaluate(() => impostaLingua('it'));
+    // da 9 a 2 ospiti: i passi in più non contano, l'ultimo porta al riepilogo
+    await compila(p, 1);
+    await p.click('#step-2 .btn-secondary'); await p.waitForSelector('#step-1.active');
+    await p.selectOption('#numero-ospiti', '2');
+    await avanti(p, 'step-1', 'step-2');
+    assert.equal((await p.textContent('#step-3 .button-group .btn-primary')).trim(), 'Vai al riepilogo →');
+    assert.equal(await p.inputValue('[name="ospite1_cognome"]'), 'Esempio');
+    await avanti(p, 'step-2', 'step-3'); await compila(p, 2, { nome: 'Anna', genere: 'F' }); await avanti(p, 'step-3', 'step-final');
+    assert.equal(await p.locator('#summary-content .guest-summary').count(), 2);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+
+  // il codice della scansione non arriva: nessun passo in anticipo e nessun messaggio sul primo passo; li crea il tocco
+  x = await apri({ contesto: IPHONE, scansione: 'attiva', prepara: c => c.route('**/scansione/scansione-documento.js', r => r.abort()) }); p = x.page;
+  try {
+    await p.click('.no-booking-link'); await p.waitForSelector('#step-1.active');
+    await scegli(p, 3); await dormi(1500);
+    assert.deepEqual([await passi(p), await p.locator('.notification.error').count()], [0, 0]);
+    await avanti(p, 'step-1', 'step-2');
+    assert.equal(await passi(p), 3);
+  } finally { await x.chiudi(); }
+});

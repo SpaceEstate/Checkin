@@ -1257,8 +1257,10 @@ function applicaTraduzioni(root) {
   });
 
   // Opzioni <option> per Paese (value = nome italiano, testo tradotto)
+  // In un passo appena creato sono già nella lingua giusta: riscriverle tutte (400 per ospite) era metà del lavoro.
   scope.querySelectorAll('[data-i18n-country]').forEach(el => {
-    el.textContent = traduciPaese(el.getAttribute('data-i18n-country'));
+    const nome = traduciPaese(el.getAttribute('data-i18n-country'));
+    if (el.textContent !== nome) el.textContent = nome;
   });
 
   // Opzioni <option> per tipo documento
