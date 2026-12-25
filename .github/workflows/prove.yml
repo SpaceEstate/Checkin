@@ -1,6 +1,7 @@
 # Prove automatiche: a ogni push e a ogni pull request esegue tutte le prove (vedi CLAUDE.md, «Come verificare»), senza saltarne nessuna:
 #  - PostgreSQL DI PROVA creato qui, con SSL come Neon (api/_db.js si collega solo con SSL): mai il database di produzione;
-#  - confronto del tracciato Alloggiati con il modulo originale del sito (repository pubblico SpaceEstate/LaColumbera).
+#  - confronto del tracciato Alloggiati con il modulo originale del sito: con la copia in tests/fixtures/lacolumbera, perché il
+#    repository LaColumbera è privato e qui non si mettono chiavi (vedi CLAUDE.md, «Collegamenti con La Columbera»).
 # Nessuna variabile segreta e nessun servizio reale (Stripe, Google, email sono finti). Non tocca il sito, GitHub Pages né Vercel.
 name: Prove
 
@@ -17,12 +18,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-
-      - name: Sito La Columbera (solo per il confronto del modulo Alloggiati)
-        uses: actions/checkout@v5
-        with:
-          repository: SpaceEstate/LaColumbera
-          path: _lacolumbera
 
       - uses: actions/setup-node@v5
         with:
@@ -49,11 +44,10 @@ jobs:
         working-directory: api
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/checkin_test
-          LACOLUMBERA_DIR: ${{ github.workspace }}/_lacolumbera
         run: |
           set -o pipefail
           npm test | tee /tmp/prove.txt
-          # qui ogni prova deve girare: una prova saltata vuol dire che manca il database o il confronto
+          # qui ogni prova deve girare: una prova saltata vuol dire che manca il database
           grep -q "^# skipped 0$" /tmp/prove.txt || { echo "::error::alcune prove sono state saltate"; exit 1; }
 
   # Scansione facoltativa dei documenti (docs/scansione-documenti.md): prove con un browser vero (Chromium), OCR vero con i file

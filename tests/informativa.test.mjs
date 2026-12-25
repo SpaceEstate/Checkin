@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { COPIA } from './fixtures/lacolumbera/estrai.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -24,7 +25,7 @@ test('informativa: link presente nel modulo, in ogni passaggio e nella pagina di
   const form = idx.slice(idx.indexOf('<form'), idx.indexOf('</form>'));
   assert.ok(idx.slice(idx.indexOf('</form>')).includes(PRIVACY_URL), 'link fuori dal modulo (visibile in ogni passaggio)');
   assert.ok(form.includes(PRIVACY_URL), 'link accanto alla casella del passaggio finale');
-  if (process.env.LACOLUMBERA_DIR) assert.ok(fs.existsSync(path.join(process.env.LACOLUMBERA_DIR, 'privacy.html')), 'privacy.html esiste nel repo LaColumbera');
+  assert.match(COPIA.file['privacy.html'][0], /^<title>.*(privacy|informativa).*<\/title>$/i, 'privacy.html esiste nel repo LaColumbera');
 });
 
 test('presa visione: non è un consenso e non viene inviata né registrata', () => {

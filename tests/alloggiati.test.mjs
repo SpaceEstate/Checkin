@@ -10,6 +10,7 @@ import * as AL from '../api/_alloggiati.js';
 import * as WS from '../api/_alloggiati_ws.js';
 import { generaTxt, costruisciSchedine, problemiCorreggibiliDallOspite, problemiSenzaDati, nomeFileTxt } from '../api/_checkin-alloggiati.js';
 import { tabelle, checkinFamiglia, NOW, VALORI_SENSIBILI, TABELLE_CSV } from './helpers.mjs';
+import { COPIA, estrai } from './fixtures/lacolumbera/estrai.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const fx = n => fs.readFileSync(path.join(dir, 'fixtures', 'alloggiati', n), 'utf8');
@@ -25,26 +26,31 @@ test('formato: le fixture di LaColumbera si rileggono e si ricostruiscono identi
   }
 });
 
-test('porting: stesso risultato del modulo originale di LaColumbera (se disponibile)', (t) => {
-  const base = process.env.LACOLUMBERA_DIR;
-  if (!base || !fs.existsSync(path.join(base, 'api', '_alloggiati.js'))) { t.skip('SKIP — LACOLUMBERA_DIR non impostata: confronto con il modulo originale non eseguibile qui'); return; }
-  const req = createRequire(path.join(base, 'api', 'package.json'));
-  const ORIG = req(path.join(base, 'api', '_alloggiati.js')), ORIGWS = req(path.join(base, 'api', '_alloggiati_ws.js'));
-  const tabsO = { luoghi: ORIGWS.buildTable('Luoghi', TABELLE_CSV.Luoghi), documenti: ORIGWS.buildTable('Tipi_Documento', TABELLE_CSV.Tipi_Documento), tipi: ORIGWS.buildTable('Tipi_Alloggiato', TABELLE_CSV.Tipi_Alloggiato) };
-  const casi = [];
+test('porting: stesso risultato del modulo originale di LaColumbera (copia in tests/fixtures/lacolumbera, uguale all\'originale)', () => {
+  // con LACOLUMBERA_DIR (repository vero): la copia è ancora uguale all'originale. Se no: estrai.mjs, e la stessa modifica nel porting
+  if (process.env.LACOLUMBERA_DIR) {
+    const vero = estrai(process.env.LACOLUMBERA_DIR), rifare = ' cambiato in LaColumbera: aggiornare la copia con tests/fixtures/lacolumbera/estrai.mjs e riportare la modifica nel check-in';
+    assert.ok(vero.alloggiati === COPIA.alloggiati, 'api/_alloggiati.js' + rifare);
+    for (const f of Object.keys(vero.file)) assert.deepEqual(vero.file[f], COPIA.file[f], f + rifare);
+  }
+  // funzioni di data usate dal modulo originale (api/_avail.js) e funzioni del servizio: nel porting parola per parola
+  const porting = fs.readFileSync(path.join(dir, '..', 'api', '_alloggiati.js'), 'utf8'), ws = fs.readFileSync(path.join(dir, '..', 'api', '_alloggiati_ws.js'), 'utf8');
+  assert.equal(COPIA.file['api/_avail.js'].length, 9); assert.equal(COPIA.file['api/_alloggiati_ws.js'].length, 6);
+  for (const pezzo of COPIA.file['api/_avail.js']) assert.ok(porting.includes('\n' + pezzo), pezzo.slice(0, 40) + ' copiata senza modifiche');
+  for (const pezzo of COPIA.file['api/_alloggiati_ws.js']) assert.ok(ws.includes(pezzo), pezzo.slice(0, 40) + ' copiata senza modifiche');
+  // il modulo originale, eseguito com'è: stesse righe, stesso hash, stessi errori del porting
+  const modulo = { exports: {} };
+  new Function('require', 'module', 'exports', COPIA.alloggiati)(n => (n === './_avail.js' ? { isIso: AL.isIso, todayRome: AL.todayRome } : createRequire(import.meta.url)(n)), modulo, modulo.exports);
+  const ORIG = modulo.exports, casi = [];
+  assert.equal(typeof ORIG.validateRecords, 'function');
   for (const f of ['ospite-singolo.txt', 'famiglia.txt', 'gruppo.txt']) casi.push(AL.parseText(fx(f)).records);
   const { records } = costruisciSchedine(checkinFamiglia(), tabelle());
   casi.push(records.map(r => { const o = Object.assign({}, r); delete o._ospite; return o; }));
   casi.push([Object.assign({}, casi[0][0], { cognome: 'Rossi-Bianchi', giorni: '45', nascita: '31/02/1990' })]);
   for (const recs of casi) {
-    const a = AL.validateRecords(recs, { now: NOW, tables: tabelle() }), b = ORIG.validateRecords(recs, { now: NOW, tables: tabsO });
+    const a = AL.validateRecords(recs, { now: NOW, tables: tabelle() }), b = ORIG.validateRecords(recs, { now: NOW, tables: tabelle() });
     assert.deepEqual(a.lines, b.lines); assert.equal(a.hash, b.hash);
     assert.deepEqual(a.records.map(r => r.issues.map(i => i.code + ':' + i.campo)), b.records.map(r => r.issues.map(i => i.code + ':' + i.campo)));
-  }
-  const ws1 = fs.readFileSync(path.join(base, 'api', '_alloggiati_ws.js'), 'utf8'), ws2 = fs.readFileSync(path.join(dir, '..', 'api', '_alloggiati_ws.js'), 'utf8');
-  for (const fn of ['function parseCsv', 'function buildTable', 'function search', 'async function tabella', 'async function generateToken', 'async function call']) {
-    const estrai = s => { const i = s.indexOf(fn); return s.slice(i, s.indexOf('\n}\n', i)); };
-    assert.equal(estrai(ws2), estrai(ws1), fn + ' copiata senza modifiche');
   }
 });
 

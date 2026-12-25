@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { makeHandler } from '../api/invia-email-ospite.js';
 import { fintoRes, fintoReq, catturaLog } from './helpers.mjs';
+import { COPIA } from './fixtures/lacolumbera/estrai.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENV = { INTERNAL_API_SECRET: 'interna-di-prova', EMAIL_USER: 'avvisi@esempio.invalid', CODICE_CASSETTA_TORRE: '4821', CODICE_CASSETTA_CORTE: '9375' };
@@ -101,10 +102,8 @@ test('email ospite nell\'app Gmail in modalità scura: pulsante e piè di pagina
     assert.equal((h.match(/<div/g) || []).length, (h.match(/<\/div>/g) || []).length, lingua + ': div bilanciati');
     assert.ok(!/bgcolor="#(7A2E39|3A151B)"|background(-color)?:#(7A2E39|3A151B)/i.test(h), lingua + ': nessuno sfondo di un bordeaux diverso da quello della testata');
     assert.ok(!h.includes('#A8988A') && h.includes('color:#ADA090'), lingua + ': riga piccola del piè di pagina leggibile sul bordeaux della testata');
-    if (process.env.LACOLUMBERA_DIR) {      // stesse regole delle email del sito
-      const sito = (await import('fs')).readFileSync(path.join(process.env.LACOLUMBERA_DIR, 'api', '_mail.js'), 'utf8');
-      assert.ok(sito.includes("const GMAIL_CSS=`<style>u + .body .gm-wine{background-image:linear-gradient(${C.wine2},${C.wine2})}u + .body .gm-screen{background:#000;mix-blend-mode:screen}u + .body .gm-difference{background:#000;mix-blend-mode:difference}</style>`;"), 'regole uguali a quelle del sito');
-    }
+    // stesse regole delle email del sito
+    assert.ok(COPIA.file['api/_mail.js'].includes("const GMAIL_CSS=`<style>u + .body .gm-wine{background-image:linear-gradient(${C.wine2},${C.wine2})}u + .body .gm-screen{background:#000;mix-blend-mode:screen}u + .body .gm-difference{background:#000;mix-blend-mode:difference}</style>`;\n") && COPIA.file['api/_mail.js'].includes("wine2:'#5F222B'"), 'regole uguali a quelle del sito');
   }
 });
 
@@ -120,10 +119,7 @@ test('email ospite: le scritte di risalto (codice della cassetta, importo, link)
     // l'oro resta leggibile (WCAG, almeno 4,5:1) su ogni fondo chiaro usato nell'email
     for (const f of (h.match(/(?:^|[^-])background(?:-color)?:(#[0-9A-F]{6})/gi) || []).map(z => z.slice(-7)).filter(c => lum(c) > 0.5)) assert.ok(contrasto(ORO, f) >= 4.5, lingua + ': oro leggibile su ' + f + ' (' + contrasto(ORO, f).toFixed(2) + ')');
   }
-  if (process.env.LACOLUMBERA_DIR) {      // lo stesso oro delle email del sito
-    const sito = (await import('fs')).readFileSync(path.join(process.env.LACOLUMBERA_DIR, 'api', '_mail.js'), 'utf8');
-    assert.ok(sito.includes("oro:'" + ORO + "'"), 'stesso oro delle email del sito');
-  }
+  assert.ok(COPIA.file['api/_mail.js'].includes("oro:'" + ORO + "'"), 'stesso oro delle email del sito');
 });
 
 test('email ospite: indirizzi come oggi (Via Centrale 48, parcheggio Via Val Gola 22) con i link di Google Maps del sito', async () => {
@@ -133,11 +129,8 @@ test('email ospite: indirizzi come oggi (Via Centrale 48, parcheggio Via Val Gol
     assert.ok(mail.html.lastIndexOf('href="' + link + '"', i) > mail.html.lastIndexOf('</a>', i), via + ': il testo dell\'indirizzo è il link alla mappa');
     assert.ok(mail.text.includes(via) && mail.text.includes(link), via + ': anche nella versione di solo testo');
   }
-  // gli stessi link del sito (pagina «Come trovarci» e area clienti), se il repository del sito è disponibile
-  if (process.env.LACOLUMBERA_DIR) {
-    const area = (await import('fs')).readFileSync(path.join(process.env.LACOLUMBERA_DIR, 'js', 'area.js'), 'utf8');
-    assert.ok(area.includes("MAPS='" + MAPS + "'") && area.includes("MAPS_PARCHEGGIO='" + PARK + "'"), 'link uguali a quelli del sito');
-  }
+  // gli stessi link del sito (pagina «Come trovarci» e area clienti)
+  assert.deepEqual(COPIA.file['js/area.js'], ["MAPS='" + MAPS + "'", "MAPS_PARCHEGGIO='" + PARK + "'"], 'link uguali a quelli del sito');
   assert.ok(mail.html.includes('Check-in: dalle 16:00 alle 00:00') && mail.html.includes('Check-out: entro le 10:00'), 'orari fissi');
 });
 

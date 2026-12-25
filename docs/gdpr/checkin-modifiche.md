@@ -134,7 +134,7 @@ In questo documento le **prescrizioni normative** (quanto sopra) sono tenute sep
 
 ## 6. TXT Alloggiati Web (scelte tecniche)
 
-- **Formato.** È il tracciato del progetto principale, a 168 caratteri per record (account STANDARD). `api/_alloggiati.js` è un **porting fedele** (solo sintassi ESM) di `LaColumbera/api/_alloggiati.js` (commit `8923092`): stesso layout, stesse regole per capofamiglia e capogruppo (17 → 19, 18 → 20), stesse regole su documento obbligatorio o vuoto, date `gg/mm/aaaa` e giorni di permanenza su 2 cifre (massimo 30). `tests/alloggiati.test.mjs` confronta il risultato con il modulo originale quando `LACOLUMBERA_DIR` punta al repo LaColumbera: righe, hash e codici di errore risultano identici. **Se il formato cambia in LaColumbera, la stessa modifica va riportata qui.**
+- **Formato.** È il tracciato del progetto principale, a 168 caratteri per record (account STANDARD). `api/_alloggiati.js` è un **porting fedele** (solo sintassi ESM) di `LaColumbera/api/_alloggiati.js` (commit `8923092`): stesso layout, stesse regole per capofamiglia e capogruppo (17 → 19, 18 → 20), stesse regole su documento obbligatorio o vuoto, date `gg/mm/aaaa` e giorni di permanenza su 2 cifre (massimo 30). `tests/alloggiati.test.mjs` confronta il risultato con il modulo originale (copia in `tests/fixtures/lacolumbera/`, perché il repository LaColumbera è privato; con `LACOLUMBERA_DIR` si controlla che la copia sia aggiornata): righe, hash e codici di errore risultano identici. **Se il formato cambia in LaColumbera, la stessa modifica va riportata qui.**
 - **Tipo alloggiato.** Un solo ospite → 16. Con più ospiti si usa la scelta fatta nel modulo: "Famiglia" → 17 + 19, "Gruppo" → 18 + 20. Senza scelta il TXT non viene generato.
 - **Codici.** Si cercano nelle **tabelle ufficiali**, per nome esatto normalizzato (maiuscole, senza accenti e punteggiatura, come `buildTable` e `search` di LaColumbera). Non ci sono liste statiche né ricerche per somiglianza. Un valore non trovato o ambiguo blocca il TXT. Per i comuni si filtra anche per provincia. Se ci sono più voci con lo stesso nome si preferisce quella senza data di fine validità; se resta ambiguità il TXT non viene generato.
 - **Tabelle.** Arrivano dal servizio Alloggiati (metodo `Tabella`, con le credenziali `ALLOGGIATI_*`) oppure dal caricamento manuale del CSV ufficiale (`carica-tabella`). La cache è su Neon e dura 24 h. Da questo progetto **non si possono chiamare Test né Send**: quelle funzioni non sono state copiate.
@@ -241,7 +241,7 @@ Elimina l'email e gli allegati dalla casella del gestore, da "Posta inviata" del
 
 `cd api && npm install && npm test`. Opzioni:
 
-- `LACOLUMBERA_DIR=/percorso/LaColumbera` abilita il confronto con il modulo originale;
+- `LACOLUMBERA_DIR=/percorso/LaColumbera` controlla che la copia del modulo originale (`tests/fixtures/lacolumbera/`) sia ancora uguale all'originale;
 - `TEST_DATABASE_URL=postgres://…` abilita i test dello store PostgreSQL. **Solo un database di prova, mai quello di produzione.**
 
 Tutti i dati dei test sono di fantasia, comprese le tabelle sintetiche con codici inventati. Non si contatta nessun servizio reale.
