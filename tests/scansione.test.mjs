@@ -932,8 +932,12 @@ test('flag della scansione: «attiva» nel codice pubblicato (decisione del tito
   assert.ok(!/diagnosi/i.test(SRC_CHECKIN + read('public/scansione/scansione-documento.js') + read('public/checkin.css')), 'diagnosi tolta');
   const FLAG = /const SCANSIONE_DOCUMENTI = '[a-z]+';/;
   const con = (valore, hash) => passiOspiti(ROOT, 2, { hash, sorgente: SRC_CHECKIN.replace(FLAG, "const SCANSIONE_DOCUMENTI = '" + valore + "';") });
-  // 06/11/2026: niente scelta «a mano / scansione», il pannello è sempre aperto in cima al passo
-  const ha = passi => passi.every((p, i) => p.html.includes('class="scan-doc"') && p.html.includes('<div class="scan-pannello" id="scan-pannello-' + (i + 1) + '"></div>') && !p.html.includes('sceltaCompilazione('));
+  // 06/11/2026: niente scelta «a mano / scansione», il pannello è sempre aperto in cima al passo. 25/12/2026: per il responsabile contiene già
+  // il riquadro del documento (prima ce lo portava il codice della scansione, appena arrivava, e il riquadro saltava); per gli altri nasce
+  // nascosto e compare quando c'è qualcosa da mostrare
+  const PANNELLO_1 = /<div class="scan-doc" id="scan-doc-1">\n        <div class="scan-pannello scan-responsabile" id="scan-pannello-1">\n        (<div class="document-section scan-documento-in-alto"[\s\S]*?\n          <\/div>\n        <\/div>\n      )(?:<p class="scan-lato-stato" data-stato-lato="[12]" data-prefisso="guest\.lato(?:Fronte|Retro)">&nbsp;<\/p>\n        ){2}<\/div>\n      <\/div>\n      /;
+  const PANNELLO_N = /<div class="scan-doc" id="scan-doc-\d+" hidden>\n        <div class="scan-pannello" id="scan-pannello-\d+"><\/div>\n      <\/div>\n      /;
+  const ha = passi => passi.every((p, i) => (i ? PANNELLO_N : PANNELLO_1).test(p.html) && p.html.includes('scan-pannello-' + (i + 1) + '"') && !p.html.includes('sceltaCompilazione('));
   // nel contesto di prova WebAssembly e Worker non ci sono (come in un browser molto vecchio): la scelta non compare
   assert.ok(!con('attiva', '').some(p => p.html.includes('scan-doc')), 'senza WebAssembly e Worker si compila solo a mano');
   const conMotore = (valore, hash) => {
@@ -946,11 +950,17 @@ test('flag della scansione: «attiva» nel codice pubblicato (decisione del tito
   assert.ok(ha(conMotore('prova', '#scansione=prova')));
   assert.ok(ha(conMotore('prova', '#k=BK1&lang=it&scansione=prova')), 'anche insieme al link dell\'area clienti');
   assert.ok(!conMotore('spenta', '#scansione=prova').some(p => p.html.includes('scan-doc')), '«spenta» vince sempre');
-  // con la scansione accesa, togliendo il blocco il markup è quello di prima
+  // con la scansione accesa, togliendo il blocco e rimettendo il riquadro del documento in fondo ai campi, il markup è quello di prima
   const passi = conMotore('attiva', '');
   passi.forEach((p, i) => {
-    const senza = SENZA_SU(p.html.replace(/<div class="scan-doc" id="scan-doc-\d+">\n        <div class="scan-pannello" id="scan-pannello-\d+"><\/div>\n      <\/div>\n      /, ''));
-    assert.equal(sha(senza), ATTUALI.casi['2-it'][i].sha256, 'passo ' + p.id + ': il resto del markup non cambia');
+    let html = p.html;
+    if (i === 0) {
+      const riquadro = PANNELLO_1.exec(html)[1].replace(' scan-documento-in-alto', '');
+      html = html.replace(PANNELLO_1, '');
+      const fine = html.lastIndexOf('\n      </div>\n      \n      <div class="button-group">');
+      html = html.slice(0, fine) + riquadro + html.slice(fine);
+    } else html = html.replace(PANNELLO_N, '');
+    assert.equal(sha(SENZA_SU(html)), ATTUALI.casi['2-it'][i].sha256, 'passo ' + p.id + ': il resto del markup non cambia');
   });
 });
 

@@ -50,44 +50,15 @@ export function apri(n, contesto) {
   if (!s.pannello) return;
   if (!s.disegnato) disegnaPannello(s);
   s.pannello.hidden = false;
-  if (n === 1) portaSuDocumento(s);
+  if (n === 1) osservaCaricamenti(s);
   // elenco dei comuni (campi-elenco.js): serve a portare il comune letto al nome giusto
   if (window.ElencoComuni) window.ElencoComuni.carica();
 }
 
-export function chiudi(n) {
-  const s = ospiti.get(n);
-  if (lavoro && lavoro.n === n) interrompi(false);
-  if (s && n === 1) rimettiDocumento(s);
-  if (s && s.pannello) s.pannello.hidden = true;
-}
-
 // ---- Responsabile: riquadro del documento in cima e lettura automatica ----
 // Il riquadro «Documento di identità» del responsabile (proprio quello, non una copia: stessi campi file, stessa fotocamera, stesse
-// funzioni di checkin.js per caricamento e invio) sale in cima al passo, nel pannello: prima si caricano le foto, poi i campi si
-// compilano da soli. chiudi() lo rimette esattamente al suo posto.
-function sezioneDocumento() {
-  const fronte = document.getElementById('upload-side-1-fronte');
-  return fronte && fronte.closest ? fronte.closest('.document-section') : null;
-}
-
-function portaSuDocumento(s) {
-  const sezione = sezioneDocumento();
-  if (!sezione || !s.pannello) return;
-  if (!s.postoDocumento) s.postoDocumento = { padre: sezione.parentNode, dopo: sezione.nextSibling };
-  if (s.pannello.firstChild !== sezione) s.pannello.insertBefore(sezione, s.pannello.firstChild);
-  sezione.classList.add('scan-documento-in-alto');
-  osservaCaricamenti(s);
-}
-
-function rimettiDocumento(s) {
-  smettiDiOsservare(s);
-  const sezione = sezioneDocumento(), posto = s.postoDocumento;
-  if (!sezione || !posto) return;
-  if (posto.dopo && posto.dopo.parentNode === posto.padre) posto.padre.insertBefore(sezione, posto.dopo);
-  else posto.padre.appendChild(sezione);
-  sezione.classList.remove('scan-documento-in-alto');
-}
+// funzioni di checkin.js per caricamento e invio) sta in cima al passo, nel pannello: ce lo mette checkin.js quando crea il passo
+// (bloccoScansione), così è lì anche prima che arrivi questo codice. Prima si caricano le foto, poi i campi si compilano da soli.
 
 // Appena un lato risulta caricato (checkin.js segna il riquadro come «completo», sia per un file sia per una foto della sua
 // fotocamera) si legge quel lato. Per riconoscere un file nuovo basta nome, dimensione e data: nessun altro riferimento al file.
@@ -113,10 +84,6 @@ function osservaCaricamenti(s) {
     if (riquadro) s.osservatore.observe(riquadro, { attributes: true, attributeFilter: ['class'] });
   }
   controlla();     // foto già caricate prima di scegliere la scansione
-}
-
-function smettiDiOsservare(s) {
-  if (s.osservatore) { s.osservatore.disconnect(); s.osservatore = null; }
 }
 
 function statoOspite(n) {
@@ -145,20 +112,18 @@ function disegnaPannello(s) {
           </div>
           <p class="scan-lato-stato" data-stato-lato="${k}">&nbsp;</p>
         </div>`;
-  s.pannello.innerHTML = `
-      ${responsabile
-        ? `<p class="scan-lato-stato" data-stato-lato="1" data-prefisso="guest.latoFronte">&nbsp;</p>
-      <p class="scan-lato-stato" data-stato-lato="2" data-prefisso="guest.latoRetro">&nbsp;</p>`
-        : `<h3 class="document-title scan-titolo" data-i18n="guest.documentoTitolo">${esc(ctx.t('guest.documentoTitolo'))}</h3>
+  // si aggiunge in fondo: nel pannello del responsabile ci sono già il riquadro del documento, che non va né spostato né ricreato (contiene
+  // i file), e le righe con lo stato dei due lati (checkin.js → bloccoScansione)
+  s.pannello.insertAdjacentHTML('beforeend', `
+      ${responsabile ? '' : `<h3 class="document-title scan-titolo" data-i18n="guest.documentoTitolo">${esc(ctx.t('guest.documentoTitolo'))}</h3>
       <div class="scan-lati">${lato(1)}${lato(2)}</div>`}
       <div class="scan-avanzamento" hidden>
         <div class="scan-barra" aria-hidden="true"><i></i></div>
         <p class="scan-avanzamento-testo" role="status">&nbsp;</p>
         <button type="button" class="scan-interrompi" data-i18n="scan.interrompi">${esc(ctx.t('scan.interrompi'))}</button>
       </div>
-      <div class="scan-esito" hidden></div>`;
+      <div class="scan-esito" hidden></div>`);
   s.disegnato = true;
-  s.pannello.classList.toggle('scan-responsabile', responsabile);
   s.pannello.querySelectorAll('.scan-input').forEach(inp => inp.addEventListener('change', () => fotoScelta(s, inp)));
   s.pannello.querySelectorAll('.scan-fotografa').forEach(b => b.addEventListener('click', () => fotografa(s, b.getAttribute('data-lato') === '2' ? 2 : 1)));
   s.pannello.querySelectorAll('.scan-lato-togli').forEach(b => b.addEventListener('click', e => {

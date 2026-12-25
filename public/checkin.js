@@ -209,6 +209,8 @@ function mostraStepCorrente() {
       if (!titolo.hasAttribute('tabindex')) titolo.setAttribute('tabindex', '-1');
       try { titolo.focus({ preventScroll: true }); } catch (e) { /* senza fuoco: com'era */ }
     }
+    // il codice della scansione non era arrivato (rete assente): si riprova aprendo il passo dell'ospite
+    if (scansioneMancante && currentStep >= 2 && currentStep !== 99) avviaScansione(currentStep - 1);
   }
   aggiornaProgressBar();
 }
@@ -1024,30 +1026,51 @@ function scansioneDisponibile() {
 // Scansione in cima al passo di ogni ospite: le foto del documento (da fotografare o caricare) e, sotto, i campi che si compilano
 // da soli. Nessuna scelta «a mano / scansione»: i campi restano sempre lì da scrivere (richiesta del titolare, 06/11/2026).
 // Con la scansione spenta: stringa vuota, il passo è quello di prima.
-function bloccoScansione(i) {
+// sezioneDocumento: il riquadro «Documento di identità» del responsabile, che nasce già qui in cima. Prima nasceva in fondo al passo e lo
+// portava su il codice della scansione, appena arrivava: l'ospite lo vedeva saltare di mille pixel sotto le dita. Le due righe sotto il
+// riquadro diranno com'è andata la lettura del fronte e del retro (il posto è già preso, così i campi non si spostano). Per gli altri
+// ospiti il blocco compare quando c'è qualcosa da mostrare (avviaScansione): non si vede mai un riquadro vuoto.
+function bloccoScansione(i, sezioneDocumento) {
   if (!scansioneDisponibile()) return '';
-  return `<div class="scan-doc" id="scan-doc-${i}">
+  if (!sezioneDocumento) return `<div class="scan-doc" id="scan-doc-${i}" hidden>
         <div class="scan-pannello" id="scan-pannello-${i}"></div>
+      </div>
+      `;
+  return `<div class="scan-doc" id="scan-doc-${i}">
+        <div class="scan-pannello scan-responsabile" id="scan-pannello-${i}">
+        ${sezioneDocumento}<p class="scan-lato-stato" data-stato-lato="1" data-prefisso="guest.latoFronte">&nbsp;</p>
+        <p class="scan-lato-stato" data-stato-lato="2" data-prefisso="guest.latoRetro">&nbsp;</p>
+        </div>
       </div>
       `;
 }
 
 let moduloScansione = null, scansioneMancante = false;
+// Ogni passo di un ospite la avvia una volta: alla creazione del passo o, se il codice non era arrivato, quando lo si apre o torna la rete.
+const scansioniAvviate = new Set();
 async function avviaScansione(n) {
-  if (!document.getElementById(`scan-pannello-${n}`)) return;
+  const blocco = document.getElementById(`scan-doc-${n}`);
+  if (!blocco || scansioniAvviate.has(n)) return;
   try {
     if (!moduloScansione) moduloScansione = await import('./scansione/scansione-documento.js');
+    if (scansioniAvviate.has(n)) return;
+    scansioniAvviate.add(n);
     moduloScansione.apri(n, {
       t, applicaTraduzioni, onCambioLingua, traduciPaese, traduciDocumento, stati, province, inputDocumento,
       numeroOspiti: () => numeroOspiti
     });
+    // se il codice arriva mentre l'ospite sta già scrivendo (la rete è tornata adesso) il blocco compare sopra i campi: quello in uso resta fermo
+    const campo = blocco.hidden && blocco.parentNode.contains(document.activeElement) ? document.activeElement : null, prima = campo && campo.getBoundingClientRect().top;
+    blocco.hidden = false;
+    if (campo) window.scrollBy(0, campo.getBoundingClientRect().top - prima);
   } catch (e) {
-    // il modulo non si scarica (rete, browser): niente scansione, si compila a mano come prima; il check-in non si blocca
-    const blocco = document.getElementById(`scan-doc-${n}`);
-    if (blocco) blocco.hidden = true;
+    // il modulo non si scarica (rete, browser): niente scansione, si compila a mano come prima e il riquadro del documento resta dov'è, con
+    // il file e la fotocamera di sempre; il check-in non si blocca
     if (!scansioneMancante) { scansioneMancante = true; showNotification(t('scan.nonDisponibile'), 'error'); }
   }
 }
+
+window.addEventListener('online', () => { if (scansioneMancante && currentStep >= 2) avviaScansione(currentStep - 1); });
 
 // === GENERAZIONE STEP OSPITI ===
 function generaStepOspiti() {
@@ -1061,8 +1084,8 @@ function generaStepOspiti() {
     stepDiv.className = 'step';
     stepDiv.id = `step-${i + 1}`;
     
-    // ✅ CAMPI DOCUMENTO SOLO PER OSPITE 1
-    let campiDocumento = '';
+    // ✅ CAMPI DOCUMENTO SOLO PER OSPITE 1 (sezioneDocumento: il riquadro con le foto; con la scansione sta in cima al passo, vedi bloccoScansione)
+    let campiDocumento = '', sezioneDocumento = '';
     
     // Opzioni Paese/documento: il value inviato al backend resta SEMPRE il
     // nome italiano (coerente con Google Sheets, PDF proprietario, Stripe);
@@ -1099,7 +1122,8 @@ function generaStepOspiti() {
             ${opzioniStati}
           </select>
         </div>
-        <div class="document-section" style="grid-column: 1 / -1;">
+        `;
+      sezioneDocumento = `<div class="document-section${scansioneDisponibile() ? ' scan-documento-in-alto' : ''}" style="grid-column: 1 / -1;">
           <h3 class="document-title" data-i18n="guest.documentoTitolo">📄 Documento di identità</h3>
           <p class="document-subtitle" data-i18n="guest.documentoSottotitolo">Servono due file: il fronte e il retro del documento (foto o PDF). Con il passaporto basta la pagina con i dati.</p>
           <p class="document-subtitle identity-hint" data-i18n="guest.documentoAvvisoIdentita">${t('guest.documentoAvvisoIdentita')}</p>
@@ -1110,6 +1134,7 @@ ${bloccoUploadLato(1, 'retro')}
           </div>
         </div>
       `;
+      if (!scansioneDisponibile()) campiDocumento += sezioneDocumento;
     }
 
     const titoloOspite = t('guest.title', { n: i }) + (i === 1 ? t('guest.responsabileTag') : '');
@@ -1119,7 +1144,7 @@ ${bloccoUploadLato(1, 'retro')}
         <h2 class="step-title" data-i18n-key="guest.title" data-i18n-params='${JSON.stringify({ n: i })}'${i === 1 ? ' data-i18n-suffix="guest.responsabileTag"' : ''}>${titoloOspite}</h2>
         <p class="step-subtitle" data-i18n="guest.subtitle">Inserisci i dati dell'ospite</p>
       </div>
-      ${bloccoScansione(i)}<div class="form-grid">
+      ${bloccoScansione(i, sezioneDocumento)}<div class="form-grid">
         <div class="form-group">
           <label class="form-label" for="ospite${i}_cognome" data-i18n="guest.cognome">Cognome *</label>
           <input type="text" id="ospite${i}_cognome" name="ospite${i}_cognome" class="form-input" required maxlength="50">

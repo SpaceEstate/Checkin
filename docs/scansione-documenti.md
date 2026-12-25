@@ -20,12 +20,13 @@ Tutto avviene **sul dispositivo dell'ospite**: nessuna API, nessun servizio este
 
 - **Ospiti diversi dal responsabile**: la foto serve solo a leggere i dati. Non viene inviata, salvata, copiata né mostrata in anteprima.
 - **Responsabile**: la foto continua a essere caricata nei riquadri «Documento di identità» e inviata al gestore come prima. Con la
-  scansione quel riquadro (lo stesso, non una copia) sale in cima al passo: si caricano le foto (file o fotocamera del check-in, sul telefono
+  scansione quel riquadro (lo stesso, non una copia) sta in cima al passo: si caricano le foto (file o fotocamera del check-in, sul telefono
   quella con il riquadro) e i campi si compilano da soli, lato per lato. In cima al passo il riquadro mostra solo titolo e lati: spiegazioni,
   avviso sull'immagine inviata al gestore e contatore dei file sono nascosti (06/11/2026, richiesta del titolare; lo stesso avviso è
   nell'informativa breve dell'ultimo passo, che l'ospite conferma, e nella pagina privacy). La scansione legge quei file (una copia
-  decodificata in memoria) senza toccarli. Se il codice della scansione non si scarica, il riquadro resta al suo posto di sempre, com'era,
-  e si compila a mano.
+  decodificata in memoria) senza toccarli. Il riquadro nasce già in cima (`bloccoScansione` in `checkin.js`): fino al 25/12/2026 nasceva in
+  fondo ai campi e saliva quando arrivava il codice della scansione, con un salto di circa 1000 px. Se quel codice non si scarica, il riquadro
+  resta dov'è e si compila a mano; aprendo il passo di un altro ospite, o quando torna la rete, si riprova.
 
 ## Accendere, provare, spegnere
 

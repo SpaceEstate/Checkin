@@ -818,13 +818,15 @@ test('responsabile: il riquadro del documento è in cima al passo; sul telefono 
     await attendiFine(tel.page, 1, [1]);            // l'immagine finta della fotocamera non è un documento: la lettura finisce lo stesso
     assert.deepEqual(tel.errori, []);
   } finally { await tel.chiudi(); }
-  // il codice della scansione non si scarica: il riquadro resta al suo posto di sempre e si compila a mano
+  // il codice della scansione non si scarica: il riquadro resta in cima, dove l'ospite lo ha già visto (dal 25/12/2026: prima tornava in
+  // fondo ai campi, da dove il codice della scansione lo spostava), e si compila a mano
   const senza = await apri({ scansione: 'attiva' });
   try {
     await senza.context.route('**/scansione/scansione-documento.js*', r => r.abort());
     await iniziaFlusso(senza.page);
-    await senza.page.waitForFunction(() => document.getElementById('scan-doc-1') && document.getElementById('scan-doc-1').hidden, null, { timeout: 15000 });
-    assert.deepEqual(await posto(senza.page), { nelPannello: false, dopoLuogoRilascio: true });
+    await senza.page.waitForFunction(() => scansioneMancante, null, { timeout: 15000 });
+    assert.deepEqual(await posto(senza.page), { nelPannello: true, dopoLuogoRilascio: false });
+    assert.equal(await senza.page.isVisible('#upload-side-1-fronte'), true);
     await imposta(senza.page, 1, RESPONSABILE_A_MANO);
     await senza.page.setInputFiles('#ospite1_documento_fronte', CIE.fronte);
     await senza.page.setInputFiles('#ospite1_documento_retro', CIE.retro);

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, avanti, verifica } = require('./aiuti.cjs');
+const { DOC, IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
 
 const ROOT = path.join(__dirname, '..', '..');
 const UFFICIALE = 'checkin-six-coral.vercel.app', VECCHIO = 'https://spaceestate.github.io/';
@@ -142,4 +142,64 @@ test('vecchi link spaceestate.github.io/Checkin/…: arrivano su Vercel con pren
     await p.waitForFunction(() => /0001/.test(document.getElementById('codice-cassetta').textContent));
     assert.equal(await p.getAttribute('html', 'lang'), 'en');
   } finally { await x.chiudi(); }
+});
+
+// ---- Caricamento dei passi: niente salti ----
+
+// Registra gli spostamenti di contenuto (layout-shift) e, a ogni fotogramma, dove sta un elemento
+const REGISTRA_SPOSTAMENTI = () => {
+  window.__spostamenti = [];
+  new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__spostamenti.push({ t: Math.round(e.startTime), v: +e.value.toFixed(3), chi: e.sources.map(s => s.node && s.node.nodeType === 1 ? (s.node.id || s.node.className || s.node.tagName) + ' ' + Math.round(s.previousRect.top) + '→' + Math.round(s.currentRect.top) : '?') }); }).observe({ type: 'layout-shift', buffered: true });
+};
+
+test('passo «Ospite 1»: il riquadro «Documento di identità» è in cima da subito e non si sposta quando arriva il codice della scansione, anche lento; se non arriva resta lì e si carica a mano', async () => {
+  for (const caso of ['lento', 'mai']) {
+    const x = await apri({ scansione: 'attiva', contesto: IPHONE, initScript: REGISTRA_SPOSTAMENTI, prepara: async context => {
+      await context.route(/\/scansione\/scansione-documento\.js/, async route => {
+        if (caso === 'mai') return route.abort();
+        await new Promise(ok => setTimeout(ok, 4000));
+        return route.continue();
+      });
+    } });
+    try {
+      const p = x.page;
+      await soggiornoAMano(p, { ospiti: 2 });
+      await avanti(p, 'step-1', 'step-2');
+      const dove = () => p.evaluate(() => {
+        const s = document.getElementById('upload-side-1-fronte').closest('.document-section'), r = s.getBoundingClientRect(), titolo = document.querySelector('#step-2 .step-header').getBoundingClientRect(),
+          campo = document.querySelector('[name="ospite1_cognome"]').getBoundingClientRect(), doc = document.getElementById('scan-doc-1').getBoundingClientRect();
+        return { daTitolo: Math.round(r.top - titolo.bottom), primaDeiCampi: r.bottom < campo.top, vuotoSopra: Math.round(r.top - doc.top), alto: Math.round(r.height) };
+      });
+      const subito = await dove();
+      assert.ok(subito.primaDeiCampi && subito.alto > 150, caso + ': il riquadro è sopra i campi appena si apre il passo (' + JSON.stringify(subito) + ')');
+      assert.ok(subito.vuotoSopra < 60, caso + ': nessuna striscia vuota sopra il riquadro');
+      await p.setInputFiles('#ospite1_documento_fronte', path.join(DOC, 'passaporto-de.jpg'));      // si può già usare
+      if (caso === 'lento') await p.waitForSelector('#scan-pannello-1 .scan-esito', { state: 'attached', timeout: 15000 });
+      else await p.waitForFunction(() => /non (è )?disponibile/i.test((document.querySelector('.notification') || {}).textContent || '') || document.querySelectorAll('.notification').length > 0);
+      await p.waitForTimeout(700);
+      const dopo = await dove();
+      assert.deepEqual([dopo.daTitolo, dopo.primaDeiCampi], [subito.daTitolo, true], caso + ': il riquadro non si è mosso');
+      assert.equal(await p.evaluate(() => document.getElementById('ospite1_documento_fronte').files.length), 1, caso + ': la foto già scelta è ancora lì');
+      const salti = await p.evaluate(() => window.__spostamenti.filter(s => s.chi.some(c => /document-section|scan-doc|scan-pannello|form-grid/.test(c))));
+      assert.deepEqual(salti, [], caso + ': nessuno spostamento nel passo');
+      if (caso === 'mai') {
+        // la scansione non c'è: il passo dell'ospite 2 non mostra riquadri vuoti, e il check-in va avanti a mano
+        await compila(p, 1, { senzaFile: true });
+        await avanti(p, 'step-2', 'step-3');
+        assert.equal(await p.evaluate(() => document.getElementById('scan-doc-2').getBoundingClientRect().height), 0, 'nessun riquadro vuoto');
+        // la rete torna mentre l'ospite scrive: la scansione compare sopra i campi e quello in uso resta fermo
+        await p.click('[name="ospite2_nome"]');
+        await p.keyboard.type('Ann');
+        await p.waitForTimeout(700);
+        const y = () => p.evaluate(() => Math.round(document.activeElement.getBoundingClientRect().top)), prima = await y();
+        await x.context.unroute(/\/scansione\/scansione-documento\.js/);
+        await p.evaluate(() => window.dispatchEvent(new Event('online')));
+        await p.waitForSelector('#scan-pannello-2 .scan-lati', { state: 'attached' });
+        assert.ok(await p.evaluate(() => document.getElementById('scan-doc-2').getBoundingClientRect().height) > 150, 'la scansione ora c\'è');
+        await p.keyboard.type('a');
+        await p.waitForTimeout(300);
+        assert.deepEqual([await p.inputValue('[name="ospite2_nome"]'), Math.abs(await y() - prima) <= 1], ['Anna', true], 'il campo in uso non si è mosso: ' + prima + ' → ' + await y());
+      }
+    } finally { await x.chiudi(); }
+  }
 });
