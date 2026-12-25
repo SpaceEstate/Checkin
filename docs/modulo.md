@@ -22,6 +22,14 @@ Se c'è almeno un dato di un ospite scritto, il browser chiede conferma prima di
 tirando giù la pagina non la si ricarica (`html.dati-scritti` in `checkin.css`). Andando a pagare non si chiede nulla. **L'iPhone non mostra
 questa domanda** (limite di Safari): lì protegge solo il gesto «indietro», che torna di un passo.
 
+## Il cambio di passo
+
+- Il passo nuovo si vede subito dall'inizio, con la barra di avanzamento sopra (`mostraStepCorrente`). Prima il titolo finiva 30 px fuori dallo
+  schermo a ogni passo e lo scorrimento durava mezzo secondo: un tocco nel frattempo lo fermava a metà.
+- Per 0,4 secondi il passo nuovo non si può toccare (`.appena-aperto`): il secondo tocco di un doppio tocco su «Avanti» apriva la fotocamera o un
+  campo.
+- «Passo 1 di 3» è scritto in `index.html` e c'è dal primo istante. Prima l'etichetta compariva solo al secondo passo e spostava tutto di una riga.
+
 ## Attese e rete assente
 
 | Che cosa | Al massimo | Poi |
@@ -40,5 +48,5 @@ Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). 
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): otto prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): nove prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

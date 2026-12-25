@@ -170,6 +170,48 @@ test('riquadro del pagamento: «indietro» lo chiude e resta al riepilogo; mentr
   } finally { await x.chiudi(); }
 });
 
+// ---- Cambio di passo ----
+
+test('cambio di passo: il titolo nuovo si vede subito, sotto la barra di avanzamento, e resta lì; il secondo tocco di un doppio tocco su «Avanti» non preme nulla nel passo nuovo; dopo la verifica niente si sposta', async () => {
+  // «Avanti» premuto due volte nello stesso punto, 120 millisecondi dopo: chi ha preso i due tocchi e dove finisce il titolo del passo nuovo
+  const doppioTocco = async (p, da, a) => {
+    const b = p.locator('#' + da + ' .btn-primary').last(); await b.scrollIntoViewIfNeeded(); await dormi(150);
+    const r = await b.boundingBox();
+    await p.evaluate(() => { window.__tocchi = []; });
+    await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await passo(p, a); await dormi(120);
+    await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await dormi(700);
+    const d = await p.evaluate(() => { const f = document.activeElement, t = document.querySelector('.step.active .step-title').getBoundingClientRect(), barra = document.getElementById('progress-wrapper').getBoundingClientRect();
+      return { passo: document.querySelector('.step.active').id, tocchi: window.__tocchi, campo: f.matches('input, select, textarea, button'), titolo: Math.round(t.top), barra: Math.round(barra.top), altezza: innerHeight }; });
+    assert.equal(d.passo, a, da);
+    assert.deepEqual(d.tocchi.slice(1), [], 'il secondo tocco non preme nulla (' + a + ')');
+    assert.equal(d.campo, false, 'nessun campo aperto (' + a + ')');
+    assert.ok(d.barra >= 0 && d.barra < 40 && d.titolo > d.barra && d.titolo < d.altezza / 3, 'titolo visibile sotto la barra (' + a + '): ' + JSON.stringify(d));
+  };
+  const x = await apri({ contesto: { ...IPHONE, viewport: { width: 375, height: 667 } }, scansione: 'attiva' }), p = x.page;
+  try {
+    await p.evaluate(() => { document.addEventListener('click', e => { if (e.target.closest('button, a, input, select, label')) (window.__tocchi = window.__tocchi || []).push(e.target.id || e.target.className); }, true); });
+    assert.equal(await p.textContent('#progress-label'), 'Passo 1 di 3');
+    // dopo la verifica: l'altezza a cui stanno i campi del passo nuovo, fotogramma per fotogramma, è sempre la stessa
+    const sopra = await p.evaluate(() => { const f = document.querySelector('.form-container'); window.__alto = new Set();
+      const g = () => { const c = document.querySelector('#step-1.active .form-group'); if (c) { let y = 0; for (let e = c; e; e = e.offsetParent) y += e.offsetTop; window.__alto.add(y); } requestAnimationFrame(g); }; requestAnimationFrame(g); return f.offsetTop; });
+    await verifica(p); await dormi(700);
+    assert.equal(await p.evaluate(() => window.__alto.size), 1, 'i campi del soggiorno non si spostano');
+    assert.equal(await p.evaluate(() => document.querySelector('.form-container').offsetTop), sopra, 'e nemmeno ciò che sta sopra');
+    await p.selectOption('#tipo-gruppo', 'famiglia');
+    await doppioTocco(p, 'step-1', 'step-2');
+    await compila(p, 1);
+    await doppioTocco(p, 'step-2', 'step-3');
+    await compila(p, 2, { nome: 'Anna', genere: 'F' });
+    await doppioTocco(p, 'step-3', 'step-4');
+    await compila(p, 3, { nome: 'Luca' });
+    await doppioTocco(p, 'step-4', 'step-final');
+    // subito dopo il passo nuovo risponde come sempre
+    await p.click('label[for="privacy-presa-visione"]');
+    assert.equal(await p.isChecked('#privacy-presa-visione'), true);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});
+
 // ---- Verifica della prenotazione ----
 
 test('verifica: Invio ripetuto fa una sola ricerca; una risposta tardiva non riporta indietro chi ha scelto di compilare a mano; server muto: dopo 20 secondi un messaggio e si riprova; senza rete lo si dice nelle tre lingue', async () => {

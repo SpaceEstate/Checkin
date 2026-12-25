@@ -38,12 +38,12 @@
       </div>
     </div>
 
-    <!-- Indicatore di avanzamento: valori impostati via JS (vedi prossimo passaggio su checkin.js) -->
+    <!-- Indicatore di avanzamento: qui il primo passo, poi lo aggiorna aggiornaProgressBar (checkin.js) -->
     <div class="progress-wrapper" id="progress-wrapper">
       <div class="progress-track">
-        <div class="progress-fill" id="progress-fill"></div>
+        <div class="progress-fill" id="progress-fill" style="width: 33%"></div>
       </div>
-      <p class="progress-label" id="progress-label"></p>
+      <p class="progress-label" id="progress-label" data-i18n-key="progress.label" data-i18n-params='{"current":1,"total":3}'>Passo 1 di 3</p>
     </div>
 
     <div class="form-container">

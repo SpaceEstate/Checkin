@@ -201,9 +201,15 @@ function mostraStepCorrente() {
   }
   if (stepToShow) {
     stepToShow.classList.add('active');
-    stepToShow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Il passo nuovo si vede dall'inizio, sotto la barra di avanzamento. Si scorre alla barra e non al passo, che comparendo sale di 30 px
+    // (fadeInUp): il titolo finiva fuori dallo schermo. Subito e non un po' alla volta: un tocco fermava lo scorrimento a metà del passo.
+    document.getElementById('progress-wrapper').scrollIntoView({ block: 'start' });
+    // Per un attimo il passo nuovo non si può toccare: il secondo tocco di un doppio tocco su «Avanti» premeva ciò che era arrivato lì sotto
+    // (apriva la fotocamera o un campo).
+    stepToShow.classList.add('appena-aperto');
+    requestAnimationFrame(() => setTimeout(() => stepToShow.classList.remove('appena-aperto'), 400));
     // Il fuoco passa al titolo del passo nuovo: il pulsante appena premuto sparisce con il passo vecchio e il fuoco finiva su <body>, quindi
-    // chi usa la tastiera o un lettore di schermo ripartiva dall'inizio della pagina. Senza scorrimento (c'è già quello morbido qui sopra).
+    // chi usa la tastiera o un lettore di schermo ripartiva dall'inizio della pagina. Senza scorrimento (c'è già quello qui sopra).
     const titolo = stepToShow.querySelector('.step-title');
     if (titolo) {
       if (!titolo.hasAttribute('tabindex')) titolo.setAttribute('tabindex', '-1');
@@ -1163,7 +1169,7 @@ async function avviaScansione(n) {
       t, applicaTraduzioni, onCambioLingua, traduciPaese, traduciDocumento, stati, province, inputDocumento,
       numeroOspiti: () => numeroOspiti,
       // una lettura finita quando l'ospite è già al riepilogo: il riepilogo mostra i dati che partiranno
-      compilato: () => { if (currentStep === 99) preparaRiepilogo(true); }
+      compilato: () => { if (currentStep === 99) preparaRiepilogo(); }
     });
     // se il codice arriva mentre l'ospite sta già scrivendo (la rete è tornata adesso) il blocco compare sopra i campi: quello in uso resta fermo
     const campo = blocco.hidden && blocco.parentNode.contains(document.activeElement) ? document.activeElement : null, prima = campo && campo.getBoundingClientRect().top;
@@ -1348,10 +1354,8 @@ function aggiornaPulsantiOspiti() {
 }
 
 // === RIEPILOGO ===
-// mantieniPosizione=true viene usato quando la funzione è richiamata per
-// ri-tradurre il riepilogo dopo un cambio lingua (in quel caso non ha senso
-// far scattare di nuovo lo scroll automatico verso lo step).
-function preparaRiepilogo(mantieniPosizione) {
+// Si rifà da capo arrivando all'ultimo passo, cambiando lingua e se la scansione compila un dato.
+function preparaRiepilogo() {
   console.log('📋 === PREPARAZIONE RIEPILOGO ===');
   
   const totale = calcolaTotale();
@@ -1462,15 +1466,6 @@ function preparaRiepilogo(mantieniPosizione) {
   // riepilogo (non solo al cambio lingua) il testo statico restava in
   // italiano anche con EN/DE selezionato.
   applicaTraduzioni(document);
-  
-  if (!mantieniPosizione) {
-    setTimeout(() => {
-      const finalStep = document.getElementById('step-final');
-      if (finalStep) {
-        finalStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 100);
-  }
 }
 
 // === FUNZIONE DI DEBUG ===
@@ -2883,7 +2878,7 @@ document.addEventListener('DOMContentLoaded', function() {
   onCambioLingua(() => {
     aggiornaProgressBar();
     if (currentStep === 99) {
-      preparaRiepilogo(true); // true = non fare lo scroll automatico
+      preparaRiepilogo();
     }
   });
   

@@ -237,6 +237,10 @@ html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
   display: block;
 }
 
+.step.appena-aperto {
+  pointer-events: none;
+}
+
 .step:not(.active) {
   content-visibility: hidden;
   contain: layout style paint;
@@ -2022,7 +2026,7 @@ body {
 .lang-flag.active { background: rgba(122, 46, 57, .08); border-color: var(--wine); box-shadow: 0 0 0 3px rgba(122, 46, 57, .1); }
 
 /* avanzamento: barra sottile bordeaux, etichetta come le etichette del sito */
-.progress-wrapper { margin-top: 22px; }
+.progress-wrapper { margin-top: 22px; scroll-margin-top: 18px; } /* a ogni passo la pagina scorre qui */
 .progress-track { height: 4px; background: var(--stone); }
 .progress-fill { background: var(--wine); }
 .progress-label {
@@ -2245,7 +2249,7 @@ body {
   box-shadow: var(--shadow-card);
   padding: clamp(20px, 3vw, 32px);
   margin-bottom: 24px;
-  scroll-margin-top: 20px;
+  scroll-margin-top: 50px; /* 20 px d'aria, più i 30 che il riquadro sale comparendo (fadeInUp) */
   animation: fadeInUp .35s ease-out;
 }
 .pay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 16px; }
