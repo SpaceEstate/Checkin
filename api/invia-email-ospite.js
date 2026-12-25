@@ -5,6 +5,7 @@ import nodemailer from 'nodemailer';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { chiaveUguale } from './_admin-auth.js';
+import { permessi } from './_sito.js';
 
 // Stesso criterio usato in stripeWebhook.js: mascherare l'indirizzo nei log
 // mantenendo visibile solo il dominio.
@@ -205,9 +206,7 @@ export function oggettoEmailOspite(dati, lingua) {
 // deps.creaTrasporto: trasporto email iniettabile nelle prove (come gli altri endpoint con makeHandler); in produzione Gmail.
 export function makeHandler(deps = {}) {
   return async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Internal-Secret");
+  permessi(res, "POST, OPTIONS", "Content-Type, X-Internal-Secret");
   
   if (req.method === "OPTIONS") {
     return res.status(200).end();

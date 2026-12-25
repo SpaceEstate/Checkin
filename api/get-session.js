@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { eSessioneCheckin } from "./_sessione-checkin.js";
+import { permessi, rifiutaAnteprima } from "./_sito.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -74,9 +75,7 @@ export const GIORNI_RIELABORAZIONE = 7;
 // `stripe` è un parametro per poterlo sostituire nei test (nessuna chiamata reale a Stripe); deps.now idem (l'ora)
 async function gestisciRichiesta(stripe, req, res, deps = {}) {
   // CORS Headers
-  res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  permessi(res, "GET, OPTIONS");
   
   // Gestione preflight
   if (req.method === "OPTIONS") {
@@ -96,6 +95,9 @@ async function gestisciRichiesta(stripe, req, res, deps = {}) {
     if (!session_id) {
       return res.status(400).json({ error: "session_id mancante" });
     }
+
+    // Da un'anteprima si guardano i dati, ma il check-in non si elabora (foglio, email)
+    if (elabora === '1' && rifiutaAnteprima(req, res, deps.env)) return;
 
     // Verifica se è una sessione di test
     if (session_id.startsWith('test_session_')) {

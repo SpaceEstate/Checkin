@@ -7,7 +7,8 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import { makeHandler as makeWebhook } from '../api/stripeWebhook.js';
 import { makeHandler as makeSessione } from '../api/get-session.js';
-import { makeHandler as makePagamento, urlAmmesso, numeroPrenotazioneValido, chiavePubblicabile } from '../api/crea-pagamento-stripe.js';
+import { makeHandler as makePagamento, numeroPrenotazioneValido, chiavePubblicabile } from '../api/crea-pagamento-stripe.js';
+import { urlAmmesso } from '../api/_sito.js';
 import { cercaPrenotazione, trovaPerDataEAppartamento } from '../api/verifica-prenotazione.js';
 import { elaboraCheckin, checkinIdDa } from '../api/_elabora-checkin.js';
 import { TASSA_PER_NOTTE, ETA_MINIMA_IMPOSTA, NOTTI_MASSIME_IMPOSTA, eSoggettoImposta, totaleImposta } from '../api/_imposta-soggiorno.js';
@@ -150,6 +151,7 @@ test('pagamento: Stripe riporta l\'ospite solo a indirizzi del check-in; qualsia
     ['https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}&temp_session=temp_1_a&lang=it', true],
     ['https://spaceestate.github.io/Checkin/index.html?canceled=true', true],
     ['https://checkin-six-coral.vercel.app/index.html', true],
+    ['https://checkin-git-main-prova.vercel.app/successo-pagamento.html', false],      // un altro nome del sito vale solo se la richiesta arriva da lì (sotto)
     ['https://evil.example/', false], ['https://spaceestate.github.io.evil.example/Checkin/', false], ['https://checkin-six-coral.vercel.app.evil.example/x', false],
     ['http://spaceestate.github.io/Checkin/', false], ['javascript:alert(1)', false], ['', false], [undefined, false], [{ a: 1 }, false]
   ]) assert.equal(urlAmmesso(u), ok, String(u));
@@ -161,8 +163,16 @@ test('pagamento: Stripe riporta l\'ospite solo a indirizzi del check-in; qualsia
   assert.equal(r.statusCode, 200); assert.equal(creata.success_url, buono); assert.equal(creata.cancel_url, 'https://spaceestate.github.io/Checkin/?canceled=true');
   r = fintoRes(); await catturaLog(() => makePagamento(fintoStripe)(fintoReq('POST', Object.assign({}, d, { successUrl: 'https://evil.example/ruba', cancelUrl: 'https://evil.example/' })), r));
   assert.equal(r.statusCode, 200);
-  assert.equal(creata.success_url, 'https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}');
-  assert.equal(creata.cancel_url, 'https://spaceestate.github.io/Checkin/index.html?canceled=true');
+  assert.equal(creata.success_url, 'https://checkin-six-coral.vercel.app/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}');
+  assert.equal(creata.cancel_url, 'https://checkin-six-coral.vercel.app/index.html?canceled=true');
+  // si torna da dove si è partiti: indirizzo ufficiale, o l'altro nome del sito pubblicato a cui è arrivata la richiesta (mai quello di un altro)
+  for (const [host, sito, torna] of [['checkin-six-coral.vercel.app', 'https://checkin-six-coral.vercel.app/', true], ['checkin-git-main-prova.vercel.app', 'https://checkin-git-main-prova.vercel.app/', true],
+    ['checkin-six-coral.vercel.app', 'https://checkin-git-main-prova.vercel.app/', false], ['evil.example/@checkin-six-coral.vercel.app', 'https://evil.example/', false]]) {
+    const su = sito + 'successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}&temp_session=t&lang=en', giu = sito + '?canceled=true';
+    r = fintoRes(); await catturaLog(() => makePagamento(fintoStripe, { VERCEL_ENV: 'production' })(fintoReq('POST', Object.assign({}, d, { successUrl: su, cancelUrl: giu }), { host }), r));
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual([creata.success_url === su, creata.cancel_url === giu], [torna, torna], host + ' → ' + sito);
+  }
 });
 
 test('imposta di soggiorno (14/11/2026, conferma del titolare): 1,50 € a notte dai 14 anni, minori di 14 esenti, al massimo 10 notti; il server ricalcola e il modulo ha gli stessi valori', async () => {

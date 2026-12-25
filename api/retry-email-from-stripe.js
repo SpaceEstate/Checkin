@@ -13,6 +13,7 @@ import Stripe from 'stripe';
 import { elaboraCheckin } from './_elabora-checkin.js';
 import { dipendenzeProduzione } from './stripeWebhook.js';
 import { adminAutorizzato } from './_admin-auth.js';
+import { rifiutaAnteprima } from './_sito.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -31,6 +32,7 @@ export default async function handler(req, res) {
     console.warn('🚫 Tentativo di accesso non autorizzato a retry-email-from-stripe');
     return res.status(401).json({ error: 'Non autorizzato' });
   }
+  if (rifiutaAnteprima(req, res)) return;
 
   try {
     const sessionId = req.query.session_id || req.body?.sessionId;

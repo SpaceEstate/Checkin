@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import { GoogleSpreadsheet } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import { pgStore } from './_db.js';
+import { permessi } from './_sito.js';
 
 // Normalizza una data (proveniente dal foglio Google Sheets, in formato
 // potenzialmente diverso) in una stringa ISO stretta "YYYY-MM-DD", come
@@ -117,9 +118,7 @@ export function makeHandler(deps = {}) {
   const store = deps.store || null, attesa = deps.attesaMs || ATTESA_CONTATORE_MS;
   return async function handler(req, res) {
     // CORS Headers
-    res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    permessi(res, "GET, POST, OPTIONS");
 
     if (req.method === "OPTIONS") {
       return res.status(200).end();

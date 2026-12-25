@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { leggiRighePrenotazioni, trovaPerDataEAppartamento, cercaPrenotazione } from "./verifica-prenotazione.js";
 import { eSoggettoImposta, totaleImposta } from "./_imposta-soggiorno.js";
+import { SITO, permessi, urlAmmesso, rifiutaAnteprima } from "./_sito.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -32,11 +33,6 @@ function calcolaTotaleServer(ospiti, numeroNotti) {
   const ospitiSoggetti = (ospiti || []).filter(o => eSoggettoImposta(calcolaEtaServer(o?.nascita))).length;
   return totaleImposta(ospitiSoggetti, numeroNotti);
 }
-
-// Dopo il pagamento (o l'annullamento) Stripe riporta l'ospite all'indirizzo ricevuto dal browser. Si accettano solo gli indirizzi
-// del check-in (GitHub Pages e Vercel): senza questo controllo chiunque potrebbe creare una sessione che rimanda a un sito qualsiasi.
-const PREFISSI_URL_AMMESSI = ["https://spaceestate.github.io/Checkin/", "https://checkin-six-coral.vercel.app/"];
-export const urlAmmesso = u => typeof u === "string" && u.length <= 2000 && PREFISSI_URL_AMMESSI.some(p => u.startsWith(p));
 
 // Numero della prenotazione verificata nel primo passo (com'è nel foglio: lettere, cifre, al più un trattino). Non è un dato anagrafico:
 // collega il pagamento alla prenotazione, così il sito di La Columbera (stesso account Stripe) sa che il check-in è fatto. Altro = niente.
@@ -91,9 +87,7 @@ async function numeroNelFoglio(numero, righe) {
 
 // `stripe` è un parametro per poterlo sostituire nei test (nessuna chiamata reale a Stripe); deps.cercaNumero e deps.numeroNelFoglio idem (foglio Prenotazioni)
 async function gestisciRichiesta(stripe, req, res, env = process.env, deps = {}) {
-  res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  permessi(res, "GET, POST, OPTIONS");
   
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -102,6 +96,7 @@ async function gestisciRichiesta(stripe, req, res, env = process.env, deps = {})
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Metodo non consentito" });
   }
+  if (rifiutaAnteprima(req, res, env)) return;
 
   try {
     console.log("📥 Ricevuto request per pagamento");
@@ -207,8 +202,8 @@ async function gestisciRichiesta(stripe, req, res, env = process.env, deps = {})
     console.log("💳 Creazione sessione Stripe...");
     console.log("📏 Metadata size:", JSON.stringify(metadata).length, "chars");
 
-    const finalSuccessUrl = urlAmmesso(successUrl) ? successUrl : "https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}";
-    const finalCancelUrl = urlAmmesso(cancelUrl) ? cancelUrl : "https://spaceestate.github.io/Checkin/index.html?canceled=true";
+    const finalSuccessUrl = urlAmmesso(successUrl, req) ? successUrl : SITO + "/successo-pagamento.html?session_id={CHECKOUT_SESSION_ID}";
+    const finalCancelUrl = urlAmmesso(cancelUrl, req) ? cancelUrl : SITO + "/index.html?canceled=true";
 
     const pk = ui === 'elements' ? chiavePubblicabile(env).pk : '';
     const lineItems = [

@@ -3,6 +3,7 @@
 
 import Stripe from 'stripe';
 import { adminAutorizzato } from './_admin-auth.js';
+import { SITO } from './_sito.js';
 
 export default async function handler(req, res) {
   console.log('🔍 Verifica configurazione webhook Stripe');
@@ -190,11 +191,7 @@ export default async function handler(req, res) {
     console.log('\n🌐 CHECK 5: Webhook Endpoint Accessibilità');
     
     try {
-      const baseUrl = process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : 'https://checkin-six-coral.vercel.app';
-
-      const webhookUrl = `${baseUrl}/api/stripeWebhook`;
+      const webhookUrl = `${SITO}/api/stripeWebhook`;      // indirizzo ufficiale: quello della singola pubblicazione può essere protetto
       
       console.log(`  📡 Testo: ${webhookUrl}`);
       

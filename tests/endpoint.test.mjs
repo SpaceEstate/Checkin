@@ -16,6 +16,7 @@ import { makeHandler as makeVerificaNumero, LIMITE_FALLITI } from '../api/verifi
 import { chiaveUguale, adminAutorizzato } from '../api/_admin-auth.js';
 import { checkinIdDa } from '../api/_elabora-checkin.js';
 import { makeDrive } from '../api/_drive.js';
+import { SITO, anteprima } from '../api/_sito.js';
 import { requireApi, memStore, fintoRes, fintoReq, checkinFamiglia, caricaTabelleOk, caricaTabelleKo, catturaLog, contieneSensibili, fintoJpeg, fintoPdf, dataUri, NOW, fintaDriveApi, ENV_DRIVE } from './helpers.mjs';
 
 const Stripe = requireApi('stripe');
@@ -286,6 +287,46 @@ test('endpoint di diagnosi: chiave confrontata a tempo costante, intestazione o 
   assert.ok(!/salva-dati-temporanei\?sessionId/.test(d) && d.includes('pgStore.leggiRegistro('));
   // la chiave interna di invia-email-ospite: stesso confronto
   assert.ok(fs.readFileSync(path.join(root, 'api', 'invia-email-ospite.js'), 'utf8').includes('chiaveUguale(secretRicevuto, secretAtteso)'));
+});
+
+test('anteprime di Vercel (hanno le chiavi vere): da lì non si registra un check-in, non si crea un pagamento, non si elabora un pagamento; dal sito pubblicato sì', async () => {
+  // [VERCEL_ENV, nome aperto, è un'anteprima?]; VERCEL_ENV manca se il progetto non espone le variabili di sistema: allora decide il nome
+  const casi = [['production', 'checkin-six-coral.vercel.app', false], ['production', 'checkin-git-main-prova.vercel.app', false], ['preview', 'checkin-abc123-prova.vercel.app', true], ['development', 'localhost', true],
+    ['preview', 'checkin-six-coral.vercel.app', true], [undefined, 'checkin-six-coral.vercel.app', false], [undefined, 'checkin-git-prova-prova.vercel.app', true], [undefined, 'checkin.esempio.it', false], [undefined, undefined, false]];
+  for (const [VERCEL_ENV, host, attesa] of casi) {
+    const env = VERCEL_ENV ? { VERCEL_ENV } : {}, testate = host ? { host } : {}, caso = VERCEL_ENV + ' ' + host;
+    assert.equal(anteprima({ headers: testate }, env), attesa, caso);
+    let salvati = 0, sessioni = 0, elaborati = 0;
+    const store = Object.assign(memStore(), { salvaDatiTemporanei: async () => { salvati++; return 'ok'; } });
+    const d = checkinFamiglia();
+    let r = fintoRes(); await catturaLog(() => makeSalva({ store, env })(fintoReq('POST', { sessionId: 'temp_1762000000000_abc123', datiPrenotazione: d }, testate), r));
+    assert.deepEqual([r.statusCode, salvati], attesa ? [403, 0] : [200, 1], 'salvataggio · ' + caso);
+    if (attesa) assert.deepEqual([r.body.codice, r.body.sito], ['anteprima', 'https://checkin-six-coral.vercel.app'], 'la pagina sa che cosa dire all\'ospite e dove mandarlo');
+    const stripeFinto = { checkout: { sessions: { create: async () => { sessioni++; return { id: 'cs_test_x', url: 'https://checkout.stripe.invalid/x' }; },
+      retrieve: async () => ({ id: 'cs_test_x', status: 'complete', payment_status: 'paid', amount_total: 600, created: Math.floor(Date.now() / 1000), metadata: { dataCheckin: '2026-11-05', appartamento: 'La Columbera - Torre', numeroOspiti: '2', numeroNotti: '2', totale: '6' } }) } } };
+    r = fintoRes(); await catturaLog(() => makePagamento(stripeFinto, env)(fintoReq('POST', d, testate), r));
+    assert.deepEqual([r.statusCode, sessioni], attesa ? [403, 0] : [200, 1], 'pagamento · ' + caso);
+    r = fintoRes(); await catturaLog(() => makeSessione(stripeFinto, { env, elabora: async () => { elaborati++; return { esito: 'completato' }; } })(fintoReq('GET', undefined, testate, { session_id: 'cs_test_x', elabora: '1' }), r));
+    assert.deepEqual([r.statusCode, elaborati], attesa ? [403, 0] : [200, 1], 'elaborazione · ' + caso);
+    // guardare si può: i dati di un pagamento già fatto, senza elaborarlo
+    r = fintoRes(); await catturaLog(() => makeSessione(stripeFinto, { env })(fintoReq('GET', undefined, testate, { session_id: 'cs_test_x' }), r));
+    assert.deepEqual([r.statusCode, r.body.numeroOspiti], [200, '2'], 'lettura · ' + caso);
+  }
+  // anche la ripetizione amministrativa si ferma; la verifica della prenotazione no (legge soltanto il foglio), e il webhook lo protegge la firma di Stripe
+  const legge = f => fs.readFileSync(path.join(root, 'api', f), 'utf8');
+  assert.match(legge('retry-email-from-stripe.js'), /if \(rifiutaAnteprima\(req, res\)\) return;\n\n  try \{/);
+  for (const f of ['verifica-prenotazione.js', 'verifica-dati-alloggiati.js', 'stripeWebhook.js']) assert.ok(!/rifiutaAnteprima/.test(legge(f)), f);
+});
+
+test('indirizzi in un posto solo (api/_sito.js): il vecchio (GitHub Pages) resta ammesso per chi aveva il modulo aperto; nessun\'altra funzione ne scrive uno suo', async () => {
+  const r = fintoRes(); await catturaLog(() => makeSalva({ store: memStore(), env: {} })(fintoReq('OPTIONS', undefined, { origin: 'https://spaceestate.github.io' }), r));
+  assert.deepEqual([r.statusCode, r.headers['access-control-allow-origin'], r.headers['access-control-allow-methods'], r.headers['access-control-allow-headers']], [200, 'https://spaceestate.github.io', 'POST, OPTIONS', 'Content-Type, Accept']);
+  assert.equal(SITO, 'https://checkin-six-coral.vercel.app');
+  for (const f of fs.readdirSync(path.join(root, 'api')).filter(f => f.endsWith('.js') && f !== '_sito.js')) {
+    const testo = fs.readFileSync(path.join(root, 'api', f), 'utf8');
+    assert.ok(!/github\.io/.test(testo), f + ': vecchio indirizzo');
+    assert.ok(!/process\.env\.VERCEL_URL/.test(testo), f + ': l\'indirizzo della singola pubblicazione non risponde se si accende la protezione di Vercel');
+  }
 });
 
 test('Vercel Hobby: al massimo 12 funzioni nella cartella api/ (file senza "_")', () => {

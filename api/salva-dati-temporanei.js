@@ -12,18 +12,18 @@
 import { pgStore } from './_db.js';
 import { minimizzaDatiCheckin, sessionIdValido, MAX_BYTE_RICHIESTA } from './_validazione-checkin.js';
 import { TTL_PRIMA_DEL_PAGAMENTO_MS } from './_elabora-checkin.js';
+import { permessi, rifiutaAnteprima } from './_sito.js';
 
 export function makeHandler(deps) {
   const store = deps.store, now = deps.now || (() => Date.now());
   return async function handler(req, res) {
-    res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+    permessi(res, "POST, OPTIONS", "Content-Type, Accept");
     res.setHeader("Access-Control-Max-Age", "86400");
     res.setHeader("Cache-Control", "no-store");
 
     if (req.method === "OPTIONS") return res.status(200).end();
     if (req.method !== "POST") return res.status(405).json({ error: "Metodo non consentito" });
+    if (rifiutaAnteprima(req, res, deps.env)) return;
 
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : null;

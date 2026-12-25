@@ -4,6 +4,7 @@
 import zlib from 'zlib';
 import { inviaImmaginiAlGestore } from './_email-gestore.js';
 import { adminAutorizzato } from './_admin-auth.js';
+import { SITO } from './_sito.js';
 
 // PNG 32x32 grigio, generato al volo: immagine sintetica per i test (nessun documento reale).
 function immagineSinteticaPng() {
@@ -43,12 +44,8 @@ export default async function handler(req, res) {
   const startTime = Date.now();
 
   try {
-    // ✅ CORREZIONE: Gestione corretta URL base
-    const baseUrl = process.env.VERCEL_URL 
-      ? `https://${process.env.VERCEL_URL}` 
-      : (req.headers.host?.includes('localhost') 
-          ? `http://${req.headers.host}` 
-          : 'https://checkin-six-coral.vercel.app');
+    // Indirizzo ufficiale, non quello della singola pubblicazione (VERCEL_URL): con la protezione di Vercel accesa quello chiede l'accesso
+    const baseUrl = req.headers.host?.includes('localhost') ? `http://${req.headers.host}` : SITO;
 
     console.log('🌐 Base URL:', baseUrl);
 

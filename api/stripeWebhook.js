@@ -17,6 +17,7 @@ import { elaboraCheckin } from './_elabora-checkin.js';
 import { inviaImmaginiAlGestore } from './_email-gestore.js';
 import { salvaSuSheet } from './_sheet-checkin.js';
 import { eSessioneCheckin } from './_sessione-checkin.js';
+import { SITO } from './_sito.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -34,7 +35,7 @@ export async function inviaEmailOspiteHttp(payload) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await fetch('https://checkin-six-coral.vercel.app/api/invia-email-ospite', {
+      const response = await fetch(SITO + '/api/invia-email-ospite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-internal-secret': process.env.INTERNAL_API_SECRET },
         body: JSON.stringify(payload),

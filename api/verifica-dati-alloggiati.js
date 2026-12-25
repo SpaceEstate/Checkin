@@ -9,13 +9,12 @@ import { pgStore } from './_db.js';
 import { caricaTabelle } from './_alloggiati_tabelle.js';
 import { generaTxt, problemiCorreggibiliDallOspite } from './_checkin-alloggiati.js';
 import { minimizzaDatiCheckin } from './_validazione-checkin.js';
+import { permessi } from './_sito.js';
 
 export function makeHandler(deps) {
   const now = deps.now || (() => Date.now());
   return async function handler(req, res) {
-    res.setHeader("Access-Control-Allow-Origin", "https://spaceestate.github.io");
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+    permessi(res, "POST, OPTIONS", "Content-Type, Accept");
     res.setHeader("Cache-Control", "no-store");
     if (req.method === "OPTIONS") return res.status(200).end();
     if (req.method !== "POST") return res.status(405).json({ error: "Metodo non consentito" });

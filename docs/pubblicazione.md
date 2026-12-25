@@ -27,6 +27,18 @@ l'impronta lo scrive `build.mjs`.
 - **Pagine:** Vercel le fa ricontrollare a ogni apertura. Se non è cambiato nulla la risposta è vuota, altrimenti arriva la versione nuova, intera.
 - **`v/…`:** un anno, senza ricontrolli (regola in `vercel.json`).
 
+## Indirizzi
+
+L'indirizzo ufficiale è `https://checkin-six-coral.vercel.app`, scritto in un posto solo (`api/_sito.js`). Le pagine chiamano il proprio server e dopo il
+pagamento si torna all'indirizzo da cui si è partiti, purché sia del check-in: quello ufficiale, un altro nome che Vercel dà al sito pubblicato
+o, per chi aveva il modulo aperto prima del passaggio, il vecchio.
+
+**Anteprime.** Per ogni modifica Vercel crea un'anteprima (`checkin-….vercel.app`) con le stesse chiavi del sito vero. Da un'anteprima si può guardare
+il modulo e cercare una prenotazione, ma il server rifiuta (403, codice `anteprima`) il salvataggio di un check-in, la creazione di un pagamento
+e l'elaborazione dopo il pagamento. Riconosce un'anteprima da `VERCEL_ENV` o, se il progetto non la espone, dal nome aperto. Le anteprime create
+prima del 25/12/2026 non hanno questo blocco: si chiudono con la protezione di Vercel (Settings → Deployment Protection → Standard Protection, che
+lascia aperto l'indirizzo ufficiale).
+
 ## Vecchi link
 
 `https://spaceestate.github.io/Checkin/…` era l'indirizzo del check-in fino al dicembre 2026. `index.html`, `successo-pagamento.html` e `404.html` alla
