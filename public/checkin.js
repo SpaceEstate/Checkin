@@ -381,7 +381,7 @@ function showNotification(message, type = 'info') {
   notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
   notification.textContent = message;
   notification.style.cssText = `
-    position: fixed; top: 20px; right: 20px; padding: 14px 22px;
+    position: fixed; top: max(20px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); padding: 14px 22px;
     border-radius: 14px; color: #fffdf7; font-weight: 600; font-size: .92rem; line-height: 1.45; z-index: 10000;
     box-shadow: 0 24px 50px -24px rgba(30,25,23,.55); animation: slideIn 0.3s ease-out;
     max-width: min(360px, calc(100vw - 40px)); word-wrap: break-word;
@@ -2845,19 +2845,6 @@ function gestisciKeyboardVirtuale() {
         e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 300);
     }
-  });
-
-  let lastInnerHeight = window.innerHeight;
-  window.addEventListener('resize', function() {
-    const currentInnerHeight = window.innerHeight;
-    
-    if (currentInnerHeight < lastInnerHeight - 100) {
-      document.body.style.paddingBottom = '10px';
-    } else {
-      document.body.style.paddingBottom = '0';
-    }
-    
-    lastInnerHeight = currentInnerHeight;
   });
 }
 

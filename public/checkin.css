@@ -630,7 +630,7 @@ html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
 
 .document-upload {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* minmax(0, …): un testo lungo va a capo, non allarga il riquadro */
   gap: 20px;
   margin-bottom: 20px;
 }
@@ -657,6 +657,7 @@ html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
 
 .upload-side-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-weight: 600;
@@ -759,6 +760,7 @@ html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
   font-weight: 500;
   min-height: 80px;
   text-align: center;
+  overflow-wrap: anywhere; /* nomi dei file lunghi senza spazi */
   position: relative;
   overflow: hidden;
 }
@@ -1482,7 +1484,7 @@ html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
   }
 
   .document-upload {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 15px;
   }
 
@@ -2026,7 +2028,7 @@ body {
 .lang-flag.active { background: rgba(122, 46, 57, .08); border-color: var(--wine); box-shadow: 0 0 0 3px rgba(122, 46, 57, .1); }
 
 /* avanzamento: barra sottile bordeaux, etichetta come le etichette del sito */
-.progress-wrapper { margin-top: 22px; scroll-margin-top: 18px; } /* a ogni passo la pagina scorre qui */
+.progress-wrapper { margin-top: 22px; scroll-margin-top: max(18px, env(safe-area-inset-top)); } /* a ogni passo la pagina scorre qui */
 .progress-track { height: 4px; background: var(--stone); }
 .progress-fill { background: var(--wine); }
 .progress-label {
@@ -2075,7 +2077,7 @@ body {
 .form-input, .form-select,
 .date-input-wrapper.mobile-date-input .date-text-input {
   font-family: inherit;
-  font-size: .98rem;
+  font-size: 1rem; /* mai meno di 16 px: sotto, l'iPhone ingrandisce la pagina a ogni tocco sul campo */
   padding: 11px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -2855,4 +2857,15 @@ html.dispositivo-pc .camera-group {
 /* Titolo del passo che riceve il fuoco al cambio di passo (checkin.js, mostraStepCorrente): senza il riquadro di fuoco dei campi */
 .step-title:focus {
   outline: none;
+}
+
+/* telefoni stretti (fino a 360-380 px): meno margine nelle cornici una dentro l'altra, più posto per i riquadri del documento e per i titoli */
+@media (max-width: 380px) {
+  .scan-pannello { padding: 14px 12px; }
+  .scan-pannello .document-section.scan-documento-in-alto { padding: 16px 10px; }
+  .upload-side { padding: 14px 12px; }
+}
+@media (max-width: 340px) {
+  .summary-section h3 { font-size: 1.3rem !important; } /* vince sulla misura scritta nel riepilogo (checkin.js) */
+  .summary-section .summary-section h3 { font-size: 1.05rem !important; }
 }

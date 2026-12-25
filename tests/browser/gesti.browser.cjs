@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { avvia } = require('./server-prova.cjs');
-const { IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
+const { DOC, IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
 
 test.before(() => avviaBrowser());
 test.after(chiudiBrowser);
@@ -208,6 +208,71 @@ test('cambio di passo: il titolo nuovo si vede subito, sotto la barra di avanzam
     // subito dopo il passo nuovo risponde come sempre
     await p.click('label[for="privacy-presa-visione"]');
     assert.equal(await p.isChecked('#privacy-presa-visione'), true);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});
+
+// ---- Telefoni stretti, tacca e rotazione ----
+
+test('telefoni stretti (320 e 360 px) nelle tre lingue: nessun campo sotto i 16 px (l\'iPhone ingrandirebbe la pagina), riquadri del documento dentro la loro cornice, titoli mai spezzati a metà parola', async () => {
+  const casi = [320, 360].flatMap(w => ['it', 'en', 'de'].map(l => [w, l]));
+  const esiti = await Promise.allSettled(casi.map(async ([larghezza, lingua]) => {
+    const x = await apri({ contesto: { ...IPHONE, viewport: { width: larghezza, height: 640 } }, scansione: 'attiva', lingua }), p = x.page, dove = larghezza + ' px, ' + lingua;
+    const difetti = () => p.evaluate(() => {
+      const passo = document.querySelector('.step.active'), si = e => e.offsetParent !== null, r = e => e.getBoundingClientRect(), trovati = [];
+      for (const c of passo.querySelectorAll('input:not([type=checkbox]):not([type=file]), select, textarea')) if (si(c) && parseFloat(getComputedStyle(c).fontSize) < 16) trovati.push('campo piccolo: ' + (c.name || c.id));
+      for (const s of passo.querySelectorAll('.upload-side')) {
+        const cornice = r(s.closest('.document-section')), io = r(s);
+        if (io.left < cornice.left || io.right > cornice.right) trovati.push('riquadro fuori dalla cornice: ' + s.className);
+        for (const d of s.querySelectorAll('button, label, span')) if (si(d) && (r(d).left < io.left - 1 || r(d).right > io.right + 1)) trovati.push('fuori dal riquadro: ' + d.className);
+      }
+      for (const t of passo.querySelectorAll('h2, h3, h4')) { const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n; while (si(t) && (n = w.nextNode())) for (const m of n.data.matchAll(/[^\s()\u002d]+/g)) {
+        const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+        if (new Set([...g.getClientRects()].map(q => Math.round(q.top))).size > 1) trovati.push('parola spezzata: ' + m[0]);
+      } }
+      if (document.documentElement.scrollWidth > innerWidth) trovati.push('la pagina scorre di lato');
+      return trovati;
+    });
+    try {
+      assert.deepEqual(await difetti(), [], dove + ', passo 1');
+      await soggiornoAMano(p, { ospiti: 1 });
+      assert.deepEqual(await difetti(), [], dove + ', soggiorno');
+      await avanti(p, 'step-1', 'step-2');
+      await p.waitForSelector('#scan-pannello-1:not([hidden])', { state: 'attached' });
+      await compila(p, 1, { senzaFile: true });
+      // un nome di file lungo e senza spazi, come quelli dei telefoni
+      await p.setInputFiles('#ospite1_documento_fronte', { name: 'Screenshot_20261225_101112_com.esempio.galleria.jpg', mimeType: 'image/jpeg', buffer: require('node:fs').readFileSync(require('node:path').join(DOC, 'passaporto-de.jpg')) });
+      await p.waitForFunction(() => /Screenshot/.test(document.querySelector('.step.active .document-section').textContent));
+      assert.deepEqual(await difetti(), [], dove + ', ospite 1');
+      await avanti(p, 'step-2', 'step-final');
+      assert.deepEqual(await difetti(), [], dove + ', riepilogo');
+      assert.deepEqual(x.errori, []);
+    } finally { await x.chiudi(); }
+  }));
+  for (const e of esiti) if (e.status === 'rejected') throw e.reason;
+});
+
+test('tacca e rotazione: barra di avanzamento e avvisi restano sotto la tacca, e girando il telefono i margini della pagina non si perdono', async () => {
+  const x = await apri({ contesto: IPHONE }), p = x.page;
+  const margini = () => p.evaluate(() => { const c = getComputedStyle(document.body); return [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat); });
+  const tacca = async insets => { await (await x.context.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets }); await dormi(200); };
+  try {
+    await tacca({ top: 59, bottom: 34, left: 0, right: 0 });
+    const prima = await margini();
+    assert.ok(prima[0] >= 59 && prima[2] >= 34, String(prima));
+    await soggiornoAMano(p, { ospiti: 1 });
+    await avanti(p, 'step-1', 'step-2'); await dormi(600);
+    assert.ok(await p.evaluate(() => document.getElementById('progress-wrapper').getBoundingClientRect().top) >= 58, 'la barra di avanzamento sta sotto la tacca'); // la pagina scorre a pixel interi
+    await p.evaluate(() => showNotification('prova', 'info'));
+    assert.ok(await p.evaluate(() => document.querySelector('.notification').getBoundingClientRect().top) >= 59, 'l\'avviso sta sotto la tacca');
+    // il telefono girato: la tacca è di lato
+    await p.setViewportSize({ width: 844, height: 390 }); await tacca({ top: 0, bottom: 21, left: 59, right: 59 });
+    const girato = await margini();
+    assert.ok(girato[1] >= 59 && girato[2] >= 21 && girato[3] >= 59, String(girato));
+    await p.evaluate(() => { document.querySelectorAll('.notification').forEach(n => n.remove()); showNotification('prova', 'info'); }); await dormi(500);
+    assert.ok(await p.evaluate(() => innerWidth - document.querySelector('.notification').getBoundingClientRect().right) >= 59, 'l\'avviso non finisce dietro la tacca');
+    await p.setViewportSize({ width: 390, height: 844 }); await tacca({ top: 59, bottom: 34, left: 0, right: 0 });
+    assert.deepEqual(await margini(), prima, 'tornando dritto i margini sono quelli di prima');
     assert.deepEqual(x.errori, []);
   } finally { await x.chiudi(); }
 });
