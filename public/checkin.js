@@ -1517,15 +1517,24 @@ const LIMITE_PDF_KB = 900;      // lo stesso limite di raccogliDatiPrenotazioneC
 document.addEventListener('change', function(e) {
   const input = e.target;
   if (!input || !input.classList || !input.classList.contains('upload-input') || input.type !== 'file') return;
+  const m = /^ospite(\d+)_documento_(fronte|retro)$/.exec(input.id || '');
+  if (m) nuovaScelta(m[1], m[2]);
   const file = input.files && input.files[0];
   if (!file || file.type !== 'application/pdf' || file.size <= LIMITE_PDF_KB * 1024) return;
   e.stopImmediatePropagation();
   const dimensioneKB = Math.round(file.size / 1024);
   input.value = '';
-  const m = /^ospite(\d+)_documento_(fronte|retro)$/.exec(input.id || '');
   if (m) { aggiornaLabelUpload(parseInt(m[1], 10), m[2]); aggiornaStatoDocumenti(parseInt(m[1], 10)); }
   showNotification(t('notif.pdfTroppoGrande', { size: dimensioneKB, max: LIMITE_PDF_KB }), 'error');
 }, true);
+
+// Su ogni lato vale l'ultima cosa fatta dall'ospite: file scelto, scatto o ✕ hanno un numero progressivo. Uno scatto diventa un file dopo un
+// momento (su un telefono lento anche qualche secondo): se intanto è successo altro, si scarta invece di prendere il posto della scelta nuova.
+const ultimaScelta = {};
+function nuovaScelta(ospiteNum, lato) {
+  const chiave = `${ospiteNum}-${lato}`;
+  return (ultimaScelta[chiave] = (ultimaScelta[chiave] || 0) + 1);
+}
 
 // La ✕ in alto a destra di un lato caricato (06/11/2026, richiesta del titolare): toglie il file sbagliato senza doverne scegliere
 // un altro. Il riquadro torna com'era prima del caricamento (etichetta, contatore dei file); la ✕ si vede solo con un file
@@ -1533,6 +1542,7 @@ document.addEventListener('change', function(e) {
 window.togliFileDocumento = function(ospiteNum, lato, evento) {
   const input = inputDocumento(ospiteNum, lato);
   if (!input) return;
+  nuovaScelta(ospiteNum, lato);
   input.value = '';
   aggiornaLabelUpload(ospiteNum, lato);
   aggiornaStatoDocumenti(ospiteNum);
@@ -1604,11 +1614,13 @@ window.openCamera = async function(ospiteNum, lato) {
 // Foto della fotocamera con il riquadro: come capturePhoto (stesso nome di file, stesso campo, stessi aggiornamenti), ma dalla tela
 // già ritagliata sul documento; lato lungo 1600 px, JPEG di qualità 0,85 (resta sotto 1 MB come le foto di prima).
 async function fotoDalRiquadro(ospiteNum, lato, tela) {
+  const scelta = nuovaScelta(ospiteNum, lato);
   const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
   // lato lungo 2000 px (quello su cui lavora la lettura del documento); all'invio la foto si comprime come quelle caricate
   // (comprimiImmagineBase64), e vale lo stesso limite dei file caricati (20 MB)
-  const file = await window.FotocameraDocumento.inFile(tela, `documento_ospite_${ospiteNum}_${timestamp}.jpg`, 2000);
+  const file = await window.FotocameraDocumento.inFile(tela, `documento_ospite_${ospiteNum}_${timestamp}.jpg`, 2000).catch(() => null);
   tela.width = 0; tela.height = 0;
+  if (scelta !== ultimaScelta[`${ospiteNum}-${lato}`]) return;
   if (!file) { showNotification(t('notif.erroreCattura'), 'error'); return; }
   if (file.size > 20 * 1024 * 1024) { showNotification(t('notif.fotoTroppoPesante'), 'error'); return; }
   const fileInput = inputDocumento(ospiteNum, lato);
@@ -1620,9 +1632,12 @@ async function fotoDalRiquadro(ospiteNum, lato, tela) {
     aggiornaStatoDocumenti(ospiteNum);
   }
   notificaLatoCaricato(ospiteNum, lato);
-  // manca ancora un lato: si fotografa subito anche quello (due scatti di fila, come prima)
-  const mancanti = latiMancanti(ospiteNum);
-  if (mancanti.length > 0) setTimeout(() => openCamera(ospiteNum, mancanti[0]), 500);
+  // manca ancora un lato: si fotografa subito anche quello (due scatti di fila, come prima), se intanto l'ospite non ha già aperto lui la
+  // fotocamera (si chiudeva e riapriva), caricato quel lato o cambiato passo
+  const [altro] = latiMancanti(ospiteNum);
+  if (altro) setTimeout(() => {
+    if (!window.FotocameraDocumento.aperta() && latiMancanti(ospiteNum).includes(altro) && currentStep === ospiteNum + 1) openCamera(ospiteNum, altro);
+  }, 500);
 }
 
 window.capturePhoto = function(ospiteNum, lato) {

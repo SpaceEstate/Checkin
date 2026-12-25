@@ -1144,3 +1144,96 @@ test('lettura del retro che finisce quando l\'ospite è già al riepilogo: il ri
     assert.equal(dati.ospiti[0].nome, 'ERMENEGILDA');
   } finally { await x.chiudi(); }
 });
+
+// Conta le richieste della fotocamera e le tracce lasciate accese
+const CONTA_FOTOCAMERA = () => {
+  window.__camere = { richieste: 0, tracce: [] };
+  const vera = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async v => { window.__camere.richieste++; const s = await vera(v); window.__camere.tracce.push(...s.getTracks()); return s; };
+};
+const fileDi = (page, lato) => page.evaluate(lato => { const f = document.getElementById('ospite1_documento_' + lato).files[0]; return f ? f.name : null; }, lato);
+const cameraPronta = p => p.waitForFunction(() => { const v = document.querySelector('.fotocamera video'); return v && v.videoWidth > 0; }, null, { timeout: 15000 });
+
+test('fotocamera, tocchi veloci: chi tocca subito «Fotografa il retro» dopo lo scatto del fronte non la vede chiudersi e riaprirsi; uno scatto finito tardi non prende il posto di un file scelto dopo; la foto tolta non torna', async () => {
+  const x = await apri({ mobile: true, fotocamera: true, initScript: CONTA_FOTOCAMERA }), p = x.page;
+  try {
+    await iniziaFlusso(p);
+    await scegliScansione(p, 1);
+    // fronte, poi subito il pulsante del retro (la fotocamera del retro si aprirebbe da sola mezzo secondo dopo)
+    await p.click('#upload-side-1-fronte .camera-btn');
+    await cameraPronta(p);
+    await p.click('.fotocamera-scatta');
+    await p.waitForFunction(() => document.getElementById('ospite1_documento_fronte').files.length === 1);
+    await p.click('#upload-side-1-retro .camera-btn');
+    await p.evaluate(() => { document.querySelector('.fotocamera').dataset.prova = 'la stessa'; });
+    await p.waitForTimeout(1200);
+    assert.equal(await p.$eval('.fotocamera', e => e.dataset.prova), 'la stessa', 'la fotocamera aperta dall\'ospite è rimasta aperta');
+    assert.equal(await p.evaluate(() => window.__camere.richieste), 2, 'fotocamera chiesta una volta per lato');
+    await p.click('.fotocamera-chiudi');
+    // lo scatto si converte in file con calma (telefono lento): intanto l'ospite sceglie un file per lo stesso lato
+    await p.evaluate(() => { const vera = FotocameraDocumento.inFile; FotocameraDocumento.inFile = async (...a) => { const f = await vera(...a); await new Promise(ok => setTimeout(ok, 1500)); return f; }; });
+    await p.click('#upload-side-1-retro .camera-btn');
+    await cameraPronta(p);
+    await p.click('.fotocamera-scatta');
+    await p.waitForSelector('.fotocamera', { state: 'detached' });
+    await p.setInputFiles('#ospite1_documento_retro', CIE.retro);
+    await p.waitForTimeout(2200);
+    assert.equal(await fileDi(p, 'retro'), 'cie-retro.jpg', 'resta il file scelto per ultimo');
+    // tolta con la ✕ mentre lo scatto si converte: non torna
+    await p.click('#upload-side-1-retro .camera-btn');
+    await cameraPronta(p);
+    await p.click('.fotocamera-scatta');
+    await p.waitForSelector('.fotocamera', { state: 'detached' });
+    await p.click('#upload-side-1-retro .upload-side-togli');
+    await p.waitForTimeout(2200);
+    assert.equal(await fileDi(p, 'retro'), null, 'la foto tolta non torna');
+    assert.equal(await fileDi(p, 'fronte') !== null, true);
+    assert.equal(await p.evaluate(() => window.__camere.tracce.filter(t => t.readyState === 'live').length), 0, 'nessuna fotocamera rimasta accesa');
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});
+
+test('fotocamera negata, occupata o tolta: messaggio, nessuna schermata nera, la cronologia torna com\'era e si carica un file; schermo ruotato con la fotocamera aperta: il riquadro resta intero e lo scatto riesce', async () => {
+  const x = await apri({ mobile: true, fotocamera: true, initScript: CONTA_FOTOCAMERA }), p = x.page;
+  try {
+    await iniziaFlusso(p);
+    await scegliScansione(p, 2);
+    await p.evaluate(() => { window.__vera = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }; });
+    for (const [n, sel] of [[1, '#upload-side-1-fronte .camera-btn'], [2, '#scan-pannello-2 .scan-fotografa[data-lato="1"]']]) {
+      await vaiAlPasso(p, n + 1);
+      const voci = await p.evaluate(() => history.length);
+      await p.click(sel);
+      await p.waitForSelector('.fotocamera', { state: 'detached' });
+      await p.waitForTimeout(300);
+      const testo = n === 1 ? await p.locator('.notification').last().textContent() : await p.$eval('#scan-pannello-2 [data-stato-lato="1"]', e => e.textContent);
+      assert.match(testo, /fotocamera/i, 'ospite ' + n);
+      assert.ok(!/Permission denied|NotAllowed/.test(testo), 'niente messaggi del browser in inglese: ' + testo);
+      assert.deepEqual(await p.evaluate(() => [document.documentElement.classList.contains('fotocamera-aperta'), !!(history.state && history.state.fotocameraDocumento)]), [false, false]);
+      assert.ok(await p.evaluate(() => history.length) <= voci + 1);
+    }
+    await vaiAlPasso(p, 2);
+    await p.setInputFiles('#ospite1_documento_fronte', CIE.fronte);
+    assert.equal(await fileDi(p, 'fronte'), 'cie-fronte.jpg');
+    // permesso dato: riprova e funziona; schermo ruotato e raddrizzato con la fotocamera aperta
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = window.__vera; });
+    await p.click('#upload-side-1-retro .camera-btn');
+    await cameraPronta(p);
+    for (const [w, h] of [[844, 390], [390, 844], [844, 390]]) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForTimeout(150);
+      const r = await p.evaluate(() => ['.fotocamera-riquadro', '.fotocamera-scatta', '.fotocamera-chiudi'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5; }));
+      assert.deepEqual(r, [true, true, true], w + '×' + h + ': riquadro e pulsanti dentro lo schermo');
+    }
+    await p.screenshot({ path: path.join(RISULTATI, 'fotocamera-orizzontale.png') });
+    await p.click('.fotocamera-scatta');
+    await p.waitForFunction(() => document.getElementById('ospite1_documento_retro').files.length === 1);
+    await p.setViewportSize({ width: 390, height: 844 });
+    assert.deepEqual([await fileDi(p, 'fronte'), /^documento_ospite_1_/.test(await fileDi(p, 'retro'))], ['cie-fronte.jpg', true]);
+    // la fotocamera si interrompe da sola (telefonata, permesso tolto, un'altra app la prende): si chiude con un messaggio
+    await p.click('#upload-side-1-retro .camera-btn');
+    await cameraPronta(p);
+    await p.evaluate(() => { const t = window.__camere.tracce.find(t => t.readyState === 'live'); t.stop(); t.dispatchEvent(new Event('ended')); });
+    await p.waitForSelector('.fotocamera', { state: 'detached', timeout: 5000 });
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});

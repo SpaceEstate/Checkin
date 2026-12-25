@@ -110,6 +110,8 @@
       if (aperta !== stato) { ferma(stato); return; }
       video.srcObject = stato.stream;
       stato.traccia = stato.stream.getVideoTracks()[0] || null;
+      // interrotta dal telefono (permesso tolto, un'altra app l'ha presa): si chiude con il messaggio, invece di restare ferma sull'ultima immagine
+      if (stato.traccia) stato.traccia.addEventListener('ended', () => { if (aperta === stato) { chiudi(); if (o.onErrore) o.onErrore(new Error('interrotta')); } });
       if (stato.traccia) await regola(stato.traccia);
       try { await video.play(); } catch (e) { /* autoplay: riparte al primo tocco */ }
     } catch (err) {
@@ -306,6 +308,6 @@
   }
 
   // _zoom, _mappa e _nitidezza: funzioni pure, esposte per le prove (tests/scansione.test.mjs)
-  window.FotocameraDocumento = { disponibile, apri, chiudi, inFile, RAPPORTO, _zoom: valoreZoom, _mappa: mappaRegione, _nitidezza: nitidezza };
+  window.FotocameraDocumento = { disponibile, apri, chiudi, inFile, aperta: () => !!aperta, RAPPORTO, _zoom: valoreZoom, _mappa: mappaRegione, _nitidezza: nitidezza };
   window.addEventListener('pagehide', () => chiudi({ cronologia: false }));
 })();

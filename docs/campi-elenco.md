@@ -88,7 +88,12 @@ tipo e numero):
   apre subito la fotocamera per quello. Prima la foto della fotocamera era il fotogramma intero a 1280×720 con qualità 0,7, poi (fino al
   06/11/2026) il fotogramma ritagliato a 1600 px sotto 1 MB.
 - Altri ospiti: lo scatto (una tela in memoria) va solo alla lettura e si azzera subito; nessun file, nessun invio.
-- Se il browser non dà la fotocamera (permesso negato, browser vecchio) compare un messaggio e si usa «Carica una foto».
+- Se il browser non dà la fotocamera (permesso negato, browser vecchio, fotocamera occupata) compare un messaggio nella lingua dell'ospite
+  che dice quale pulsante usare (dal 25/12/2026: prima mostrava anche il testo in inglese del browser). Se il telefono la toglie mentre è
+  aperta (permesso tolto, un'altra app l'ha presa) si chiude con lo stesso messaggio, invece di restare ferma sull'ultima immagine.
+- Tocchi veloci (25/12/2026): dopo lo scatto del fronte la fotocamera del retro si apre da sola dopo mezzo secondo solo se l'ospite non l'ha
+  già aperta, non ha caricato quel lato e non ha cambiato passo. Su ogni lato vale l'ultima cosa fatta (file scelto, scatto o ✕: `nuovaScelta`
+  in `checkin.js`): uno scatto che finisce di prepararsi tardi non prende il posto di un file scelto dopo, né rimette una foto tolta.
 - Tasto **«indietro»** del telefono (07/11/2026, prova con Android simulato): con la fotocamera aperta chiude solo la fotocamera, che si
   spegne; il check-in resta com'era, con i dati scritti e le foto già fatte. Prima faceva uscire dal check-in e i dati scritti si
   perdevano. Come: al tocco su «Fotografa» si aggiunge una voce alla cronologia della pagina (stesso indirizzo, nessun dato) e «indietro»

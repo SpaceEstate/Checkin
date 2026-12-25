@@ -1032,21 +1032,23 @@ test('✕ dei riquadri: una per lato, si vede solo con un file, nome tradotto; t
   assert.match(css, /\n\.upload-side-togli,\n\.scan-lato-togli \{[^}]*\n  display: none;/);
   assert.match(css, /\n\.upload-side\.completo \.upload-side-togli,\n\.scan-lato-togli:not\(\[hidden\]\) \{\n  display: inline-flex;\n\}/);
   assert.match(corpoFunzione(SRC_CHECKIN, 'aggiornaLabelUpload'), /riquadro\?\.classList\.add\('completo'\);[\s\S]*riquadro\?\.classList\.remove\('completo'\);/);
-  // togliFileDocumento: svuota il campo file, poi etichetta e contatore come dopo un caricamento; da tastiera il fuoco al campo file
+  // togliFileDocumento: segna la scelta (uno scatto ancora in arrivo per quel lato si scarta: 25/12/2026), svuota il campo file, poi
+  // etichetta e contatore come dopo un caricamento; da tastiera il fuoco al campo file
   const chiamate = [];
   const campo = { value: 'C:\\fakepath\\documento.jpg', focus() { chiamate.push('fuoco'); } };
   const ctx = {
     window: {}, inputDocumento: (n, l) => { chiamate.push('campo ' + n + ' ' + l); return campo; },
+    nuovaScelta: (n, l) => chiamate.push('scelta ' + n + ' ' + l),
     aggiornaLabelUpload: (n, l) => chiamate.push('etichetta ' + n + ' ' + l + ' [' + campo.value + ']'),
     aggiornaStatoDocumenti: n => chiamate.push('contatore ' + n)
   };
   vm.createContext(ctx);
   vm.runInContext(corpoFunzione(SRC_CHECKIN, 'togliFileDocumento'), ctx);
   ctx.window.togliFileDocumento(1, 'retro', { detail: 1 });
-  assert.deepEqual(chiamate, ['campo 1 retro', 'etichetta 1 retro []', 'contatore 1']);
+  assert.deepEqual(chiamate, ['campo 1 retro', 'scelta 1 retro', 'etichetta 1 retro []', 'contatore 1']);
   chiamate.length = 0; campo.value = 'C:\\fakepath\\altro.pdf';
   ctx.window.togliFileDocumento(1, 'fronte', { detail: 0 });
-  assert.deepEqual(chiamate, ['campo 1 fronte', 'etichetta 1 fronte []', 'contatore 1', 'fuoco']);
+  assert.deepEqual(chiamate, ['campo 1 fronte', 'scelta 1 fronte', 'etichetta 1 fronte []', 'contatore 1', 'fuoco']);
   // altri ospiti (pannello della scansione): una ✕ per lato, nascosta finché il lato non ha una foto
   const ui = read('public/scansione/scansione-documento.js');
   assert.ok(ui.includes('<button type="button" class="scan-lato-togli" data-lato="${k}" hidden>${ICONA_TOGLI}<span class="testo-nascosto" data-i18n="scan.togliFoto">'));
