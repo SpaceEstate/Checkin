@@ -51,12 +51,90 @@ const MODIFICHE_DICHIARATE = {
     [`      case 'ANTEPRIMA':
         errorMessage = t('payment.anteprima');
         break;
-`, '', '25/12/2026: vedi sopra']
+`, '', '25/12/2026: vedi sopra'],
+    [`  if (preparazione) return;
+  const questa = iniziaPreparazione();
+`, ``,
+      '25/12/2026: una sola preparazione alla volta (la spunta o la lingua riattivavano il pulsante: due pagamenti); chi torna ai dati la ferma'],
+    [`    const datiCompleti = await raccogliDatiPrenotazioneConCompressione();
+    if (preparazione !== questa) return;
+`, `    const datiCompleti = await raccogliDatiPrenotazioneConCompressione();
+`,
+      '25/12/2026: vedi sopra'],
+    [`    const problemiAlloggiati = await verificaDatiAlloggiati(datiCompleti);
+    if (preparazione !== questa) return;
+`, `    const problemiAlloggiati = await verificaDatiAlloggiati(datiCompleti);
+`,
+      '25/12/2026: vedi sopra'],
+    [`    if (preparazione !== questa) return;
+    if (payButton) payButton.innerHTML = t('payment.creazionePagamento');
+`, `    if (payButton) payButton.innerHTML = t('payment.creazionePagamento');
+`,
+      '25/12/2026: vedi sopra'],
+    [`    if (preparazione !== questa) return;
+    fermaPreparazione();
+    console.error('💥`, `    console.error('💥`,
+      '25/12/2026: vedi sopra'],
+    [`errorMessage = senzaRete() || t('payment.erroreGenerico');`, `errorMessage = t('payment.erroreGenerico');`,
+      '25/12/2026: senza rete il messaggio lo dice']
   ],
   creaLinkPagamentoConSessionId: [
     [`      // si torna all'indirizzo da cui l'ospite è partito (il server accetta solo quelli del check-in: api/_sito.js)
       successUrl: \`\${new URL('successo-pagamento.html', window.location.href).href}?session_id=`, `      successUrl: \`https://spaceestate.github.io/Checkin/successo-pagamento.html?session_id=`,
-    '25/12/2026: il vecchio indirizzo non esisterà più; dopo il pagamento si torna da dove si è partiti']
+    '25/12/2026: il vecchio indirizzo non esisterà più; dopo il pagamento si torna da dove si è partiti'],
+    [`  const questa = preparazione;
+`, ``,
+      '25/12/2026: una sola preparazione alla volta (la spunta o la lingua riattivavano il pulsante: due pagamenti); chi torna ai dati la ferma'],
+    [`    await new Promise(resolve => setTimeout(resolve, 2000));
+    if (preparazione !== questa) return;
+`, `    await new Promise(resolve => setTimeout(resolve, 2000));
+`,
+      '25/12/2026: vedi sopra'],
+    [`  try {
+    // Solo ciò`, `  try {
+    const API_ENDPOINT = \`\${API_BASE_URL}/crea-pagamento-stripe\`;
+    console.log("🌐 Chiamata API ->", API_ENDPOINT);
+
+    // Solo ciò`,
+      '25/12/2026: se il server non risponde entro 30 secondi un messaggio, invece di aspettare per sempre (chiediPagamento)'],
+    [`    const result = await chiediPagamento(datiConMetadata);
+    if (preparazione !== questa) return;                   // nel frattempo l'ospite è tornato ai dati
+`, `    const response = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(datiConMetadata)
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(\`❌ Errore server (\${response.status}):\`, errorText);
+      throw new Error('Non è stato possibile avviare il pagamento. Riprova tra qualche istante.');
+    }
+
+    const result = await response.json();
+`,
+      '25/12/2026: vedi sopra'],
+    [`        const riquadro = pagamentoNellaPagina, j2 = await chiediPagamento(Object.assign({}, datiConMetadata, { ui: undefined }));
+        if (!j2 || !j2.checkoutUrl) throw new Error('pagina Stripe non disponibile');
+        if (pagamentoNellaPagina === riquadro) vaiSuStripe(j2.checkoutUrl);
+      };
+      preparazione = null;
+      await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+`, `        const r2 = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(Object.assign({}, datiConMetadata, { ui: undefined })) });
+        const j2 = r2.ok ? await r2.json() : null;
+        if (!j2 || !j2.checkoutUrl) throw new Error('pagina Stripe non disponibile');
+        window.location.href = j2.checkoutUrl;
+      };
+      await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+`,
+      '25/12/2026: vedi sopra; chi ha chiuso il riquadro del pagamento non finisce sulla pagina di Stripe'],
+    [`    vaiSuStripe(result.checkoutUrl);
+`, `    window.location.href = result.checkoutUrl;
+`,
+      '25/12/2026: tornando con «indietro» dalla pagina di Stripe il pulsante si sblocca']
   ],
   comprimiImmagineBase64: [
     [`    img.onload = function() { try {

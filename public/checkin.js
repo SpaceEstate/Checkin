@@ -212,6 +212,7 @@ function mostraStepCorrente() {
     // il codice della scansione non era arrivato (rete assente): si riprova aprendo il passo dell'ospite
     if (scansioneMancante && currentStep >= 2 && currentStep !== 99) avviaScansione(currentStep - 1);
   }
+  if (currentStep !== 99) fermaPreparazione();
   aggiornaProgressBar();
 }
 
@@ -1433,6 +1434,7 @@ window.testRiepilogo = function() {
 }
 // SOSTITUISCI TUTTA LA FUNZIONE con questa:
 function aggiornaBottonePagamento(totale) {
+  if (preparazione) return;      // il pagamento sta partendo (cambio di lingua): il pulsante resta quello, fermo
   const finalStep = document.getElementById('step-final');
   const buttonGroup = finalStep?.querySelector('.button-group');
   if (!buttonGroup) return;
@@ -1741,7 +1743,34 @@ window.closeCamera = function(ospiteNum, lato) {
 }
 
 // === PAGAMENTO ===
+// Dal tocco su «Continua al pagamento» ai campi della carta passano alcuni secondi (foto, salvataggio, Stripe). In quel tempo la preparazione è una
+// sola: prima bastava togliere e rimettere la spunta dell'informativa, o cambiare lingua, per riattivare il pulsante e farne partire un'altra.
+// Chi torna ai dati la ferma: prima il pagamento si apriva lo stesso, con i dati di prima, in un passo che non si vedeva più.
+let preparazione = null;
+function iniziaPreparazione() {
+  if (moduloScansione) moduloScansione.interrompi(false);      // una lettura ancora in corso non cambia più i dati che stanno partendo
+  document.getElementById('privacy-presa-visione').disabled = true;
+  return (preparazione = {});
+}
+function fermaPreparazione() {
+  if (!preparazione) return;
+  preparazione = null;
+  const privacy = document.getElementById('privacy-presa-visione');
+  privacy.disabled = false;
+  const pulsante = document.querySelector('.btn-payment');
+  if (pulsante) { pulsante.disabled = !privacy.checked; pulsante.innerHTML = t('payment.payButton', { amount: calcolaTotale().toFixed(2) }); }
+}
 const senzaRete = () => (navigator.onLine === false ? t('notif.senzaRete') : '');
+
+// La pagina torna com'era dalla memoria del browser («indietro» dopo essere usciti). Dalla pagina di Stripe: il riepilogo si sblocca (il pulsante
+// restava su «Creazione pagamento…»). Dopo un pagamento riuscito: si riparte da capo, come quando il browser non ha tenuto la pagina, così lo
+// stesso check-in non si paga due volte.
+window.addEventListener('pageshow', e => {
+  if (!e.persisted) return;
+  if (pagamentoNellaPagina && pagamentoNellaPagina.inCorso) { window.location.reload(); return; }
+  if (pagamentoNellaPagina && preparazione) chiudiPagamentoNellaPagina();
+  fermaPreparazione();
+});
 
 window.procediAlPagamento = async function() {
   const privacyCheckbox = document.getElementById('privacy-presa-visione');
@@ -1753,6 +1782,8 @@ window.procediAlPagamento = async function() {
   
   if (!validaPrenotazioneCompleta()) return;
   
+  if (preparazione) return;
+  const questa = iniziaPreparazione();
   const payButton = document.querySelector('.btn-payment');
   if (payButton) {
     payButton.disabled = true;
@@ -1764,12 +1795,14 @@ window.procediAlPagamento = async function() {
     
     // ✅ Raccogli dati completi
     const datiCompleti = await raccogliDatiPrenotazioneConCompressione();
+    if (preparazione !== questa) return;
 
     // Pre-verifica dei dati per la comunicazione Alloggiati Web (comune di nascita,
     // caratteri ammessi...). Blocca solo per problemi che l'ospite può correggere;
     // se il servizio non risponde si prosegue (i dati vengono riverificati dopo il pagamento).
     if (payButton) payButton.innerHTML = t('payment.verificaDati');
     const problemiAlloggiati = await verificaDatiAlloggiati(datiCompleti);
+    if (preparazione !== questa) return;
     if (problemiAlloggiati.length > 0) {
       mostraProblemiAlloggiati(problemiAlloggiati);
       if (payButton) {
@@ -1854,12 +1887,15 @@ window.procediAlPagamento = async function() {
       throw fetchError;
     }
     
+    if (preparazione !== questa) return;
     if (payButton) payButton.innerHTML = t('payment.creazionePagamento');
     
     // ✅ Passa tempSessionId a Stripe
     await creaLinkPagamentoConSessionId(datiCompleti, tempSessionId);
     
   } catch (error) {
+    if (preparazione !== questa) return;
+    fermaPreparazione();
     console.error('💥 Errore nel processo di pagamento:', error);
     console.error('Stack:', error.stack);
     
@@ -1897,7 +1933,7 @@ window.procediAlPagamento = async function() {
         errorMessage = t('payment.payloadTroppoGrande', { mb: error.payloadMB });
         break;
       default:
-        errorMessage = t('payment.erroreGenerico');
+        errorMessage = senzaRete() || t('payment.erroreGenerico');
     }
     
     showNotification(errorMessage, 'error');
@@ -2188,7 +2224,26 @@ async function raccogliDatiPrenotazioneConCompressione() {
 }
 
 
+const ATTESA_PAGAMENTO = 30000;
+// Verso la pagina di Stripe: il riepilogo resta fermo finché la pagina cambia (tornando con «indietro» si sblocca: «pageshow»).
+function vaiSuStripe(indirizzo) {
+  preparazione = preparazione || {};
+  window.location.href = indirizzo;
+}
+// Crea il pagamento sul server: la risposta, o un errore se non arriva in 30 secondi (prima si aspettava per sempre su «Creazione pagamento…»).
+// Riprovare è sicuro: di un pagamento la cui risposta non è arrivata l'ospite non ha mai visto la pagina.
+async function chiediPagamento(corpo) {
+  const controllo = new AbortController(), scadenza = setTimeout(() => controllo.abort(), ATTESA_PAGAMENTO);
+  try {
+    const risposta = await fetch(`${API_BASE_URL}/crea-pagamento-stripe`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(corpo), signal: controllo.signal });
+    if (!risposta.ok) throw new Error('crea-pagamento-stripe: HTTP ' + risposta.status + ' ' + (await risposta.text()).slice(0, 300));
+    return await risposta.json();
+  } finally { clearTimeout(scadenza); }
+}
+
 async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
+  const questa = preparazione;
   console.log("💳 Creazione link pagamento Stripe");
 
   const isLocalhost = window.location.hostname === 'localhost' || 
@@ -2197,15 +2252,13 @@ async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
   if (isLocalhost) {
     console.log("🧪 MODALITÀ TEST");
     await new Promise(resolve => setTimeout(resolve, 2000));
+    if (preparazione !== questa) return;
     const sessionId = 'test_session_' + Date.now();
     window.location.href = `successo-pagamento.html?session_id=${sessionId}&temp_session=${tempSessionId}&success=true&lang=${getLingua()}`;
     return;
   }
 
   try {
-    const API_ENDPOINT = `${API_BASE_URL}/crea-pagamento-stripe`;
-    console.log("🌐 Chiamata API ->", API_ENDPOINT);
-
     // Solo ciò che serve a creare il pagamento (importo ricalcolato dal server in base
     // alle date di nascita, numero di notti, dati del soggiorno). Niente nomi, documenti
     // o immagini: quei dati restano solo nel salvataggio temporaneo (salva-dati-temporanei).
@@ -2231,30 +2284,16 @@ async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
       ui: 'elements' // campi della carta nella pagina, se il server ha la chiave pubblicabile; altrimenti risponde con la pagina di Stripe
     };
     
-    const response = await fetch(API_ENDPOINT, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(datiConMetadata)
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`❌ Errore server (${response.status}):`, errorText);
-      throw new Error('Non è stato possibile avviare il pagamento. Riprova tra qualche istante.');
-    }
-
-    const result = await response.json();
+    const result = await chiediPagamento(datiConMetadata);
+    if (preparazione !== questa) return;                   // nel frattempo l'ospite è tornato ai dati
     if (result.clientSecret && result.publishableKey) {
       // se i campi della carta non si caricano nella pagina, si paga sulla pagina di Stripe (stessi dati salvati, stesso importo)
       const paginaStripe = async () => {
-        const r2 = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(Object.assign({}, datiConMetadata, { ui: undefined })) });
-        const j2 = r2.ok ? await r2.json() : null;
+        const riquadro = pagamentoNellaPagina, j2 = await chiediPagamento(Object.assign({}, datiConMetadata, { ui: undefined }));
         if (!j2 || !j2.checkoutUrl) throw new Error('pagina Stripe non disponibile');
-        window.location.href = j2.checkoutUrl;
+        if (pagamentoNellaPagina === riquadro) vaiSuStripe(j2.checkoutUrl);
       };
+      preparazione = null;
       await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
       return;
     }
@@ -2263,7 +2302,7 @@ async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
     }
 
     console.log("🔄 Redirect a Stripe:", result.checkoutUrl);
-    window.location.href = result.checkoutUrl;
+    vaiSuStripe(result.checkoutUrl);
 
   } catch (error) {
     console.error("💥 Errore creazione pagamento:", error);
@@ -2852,8 +2891,8 @@ document.addEventListener('DOMContentLoaded', function() {
     gestisciKeyboardVirtuale();
   }
   
-  // Cleanup fotocamera prima di chiudere
-  window.addEventListener('beforeunload', function() {
+  // Cleanup fotocamera prima di chiudere («pagehide» e non «beforeunload»: arriva anche sull'iPhone, e non impedisce al browser di tenere la pagina)
+  window.addEventListener('pagehide', function() {
     if (currentStream) currentStream.getTracks().forEach(track => track.stop());
   });
 
