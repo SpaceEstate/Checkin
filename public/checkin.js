@@ -1070,7 +1070,9 @@ async function avviaScansione(n) {
     scansioniAvviate.add(n);
     moduloScansione.apri(n, {
       t, applicaTraduzioni, onCambioLingua, traduciPaese, traduciDocumento, stati, province, inputDocumento,
-      numeroOspiti: () => numeroOspiti
+      numeroOspiti: () => numeroOspiti,
+      // una lettura finita quando l'ospite è già al riepilogo: il riepilogo mostra i dati che partiranno
+      compilato: () => { if (currentStep === 99) preparaRiepilogo(true); }
     });
     // se il codice arriva mentre l'ospite sta già scrivendo (la rete è tornata adesso) il blocco compare sopra i campi: quello in uso resta fermo
     const campo = blocco.hidden && blocco.parentNode.contains(document.activeElement) ? document.activeElement : null, prima = campo && campo.getBoundingClientRect().top;

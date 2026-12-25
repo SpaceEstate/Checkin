@@ -571,7 +571,8 @@ test('✕ dei file caricati, scansione spenta: solo con un file, piccola in alto
     assert.equal(await X('fronte').isVisible(), true, 'con il file la ✕');
     assert.equal(await X('retro').isVisible(), false, 'il retro è ancora vuoto');
     assert.match(await contatore(), /^1 /);
-    const riquadro = await x.page.$eval('#upload-side-1-fronte', e => e.getBoundingClientRect().toJSON()), b = await X('fronte').boundingBox();
+    // le due misure nello stesso istante: il passo sta ancora scorrendo verso l'alto
+    const [riquadro, b] = await x.page.$eval('#upload-side-1-fronte', e => [e, e.querySelector('.upload-side-togli')].map(q => q.getBoundingClientRect().toJSON()));
     assert.ok(b.width <= 32 && riquadro.right - (b.x + b.width) < 16 && b.y - riquadro.top < 16, 'piccola, in alto a destra del riquadro');
     await X('fronte').click();
     assert.equal(await x.page.$eval('#ospite1_documento_fronte', e => e.files.length), 0, 'file tolto');
@@ -1021,5 +1022,125 @@ test('motore senza WebAssembly SIMD (iPhone e Android datati): si usa l\'altro f
     assert.equal((await valori(x.page, 2)).nome, 'TEODORICO');
     const motori = x.rete.filter(r => r.url.includes('/tesseract-core/')).map(r => path.basename(new URL(r.url).pathname));
     assert.deepEqual(motori, ['tesseract-core-lstm.wasm.js']);
+  } finally { await x.chiudi(); }
+});
+
+// ---- Foto scelte, tolte, sostituite e rifatte in fretta (25/12/2026) ----
+
+const VUOTO = { cognome: '', nome: '', genere: '', nascita: '', cittadinanza: '', luogo_nascita: '', comune: '', provincia: '' };
+const vaiAlPasso = (page, n) => page.evaluate(n => { currentStep = n; mostraStepCorrente(); }, n);
+const inLettura = (page, n) => page.waitForFunction(n => document.querySelector('#scan-pannello-' + n + ' .scan-avanzamento:not([hidden])'), n);
+
+test('foto sostituita: i dati della vecchia se ne vanno subito; restano solo quelli della nuova, anche se la nuova non si legge o arriva mentre si legge la vecchia', async () => {
+  const x = await apri(), p = x.page;
+  try {
+    await iniziaFlusso(p);
+    await scegliScansione(p, 2);
+    // la foto sbagliata (il documento di un'altra persona) è già stata letta; poi quella giusta, che però non si legge
+    await caricaPerOspite(p, 2, file('passaporto-de.jpg'));
+    await attendiFine(p, 2, [1]);
+    assert.equal((await valori(p, 2)).nome, 'TEODORICO');
+    await caricaPerOspite(p, 2, file('patente-it.jpg'));
+    assert.deepEqual(await valori(p, 2), VUOTO, 'durante la lettura nessun dato della foto tolta');
+    await attendiFine(p, 2, [1]);
+    assert.equal((await valori(p, 2)).nome, 'BERTOLDO');
+    await caricaPerOspite(p, 2, file('non-immagine.pdf'));
+    await attendiFine(p, 2, [1]);
+    assert.deepEqual(await valori(p, 2), VUOTO, 'nessun dato della foto tolta');
+    // sostituita mentre si legge: la lettura della vecchia si ferma e si scarta, quella nuova parte subito dopo
+    await caricaPerOspite(p, 2, file('passaporto-de.jpg'));
+    await inLettura(p, 2);
+    await caricaPerOspite(p, 2, file('non-immagine.pdf'));
+    await attendiFine(p, 2, [1]);
+    assert.deepEqual(await valori(p, 2), VUOTO, 'nessun dato della foto sostituita durante la lettura');
+    // quello scritto dall'ospite non si tocca
+    await imposta(p, 2, { cognome: 'SCRITTO A MANO' });
+    await caricaPerOspite(p, 2, file('passaporto-de.jpg'));
+    await attendiFine(p, 2, [1]);
+    await caricaPerOspite(p, 2, file('patente-it.jpg'));
+    await attendiFine(p, 2, [1]);
+    const v = await valori(p, 2);
+    assert.deepEqual([v.cognome, v.nome], ['SCRITTO A MANO', 'BERTOLDO']);
+    assert.deepEqual(x.errori, []);
+    assert.equal(p.workers().length, 0, 'nessun lettore dimenticato in memoria');
+  } finally { await x.chiudi(); }
+});
+
+test('molte foto di fila, in fretta (scelte, tolte, sostituite a caso su fronte e retro): alla fine foto e dati sono esattamente quelli delle ultime scelte, anche con il lettore che arriva lento', async () => {
+  const VOCI = { cieFronte: CIE.fronte, cieRetro: CIE.retro, patente: file('patente-it.jpg'), passaporto: file('passaporto-de.jpg'), rotto: file('non-immagine.pdf') };
+  const FINALE = { 1: ['cieFronte', 'cieRetro'], 2: ['passaporto', null] };
+  const campo = (n, k) => (n === 1 ? '#ospite1_documento_' + (k === 1 ? 'fronte' : 'retro') : '#scan-pannello-2 .scan-input[data-lato="' + k + '"]');
+  const stato = async (p, n) => [await valori(p, n), await p.$$eval('#scan-pannello-' + n + ' [data-stato-lato]', ee => ee.map(e => e.textContent.trim())), n === 1 ? await p.evaluate(() => ['fronte', 'retro'].map(l => (document.getElementById('ospite1_documento_' + l).files[0] || {}).name || null)) : null];
+  const scegli = (p, n, k, voce) => p.setInputFiles(campo(n, k), VOCI[voce]);
+  const finita = p => p.waitForFunction(() => [...document.querySelectorAll('.scan-avanzamento')].every(e => e.hidden) && ![...document.querySelectorAll('[data-stato-lato]')].some(e => e.textContent.trim().endsWith('…')), null, { timeout: 60000 });
+  for (const n of [1, 2]) {
+    const lento = n === 1 ? 2500 : 0;      // con il primo ospite il lettore arriva dopo 2,5 s: le prime scelte cadono mentre si sta ancora scaricando
+    const x = await apri(), y = await apri();
+    try {
+      if (lento) await x.context.route('**/tesseract/worker.min.js', async r => { await new Promise(ok => setTimeout(ok, lento)); return r.continue(); });
+      for (const z of [x, y]) { await iniziaFlusso(z.page); await scegliScansione(z.page, 2); if (n === 2) await vaiAlPasso(z.page, 3); }
+      // riferimento: solo le scelte finali, senza fretta
+      for (const k of [1, 2]) if (FINALE[n][k - 1]) { await scegli(y.page, n, k, FINALE[n][k - 1]); await finita(y.page); }
+      let seme = 20251225 + n; const caso = max => (seme = (seme * 48271) % 2147483647) % max;
+      const attese = { 1: null, 2: null };
+      for (let i = 0; i < 24; i++) {
+        const k = 1 + caso(2), togli = caso(5) === 0;
+        if (togli) await x.page.evaluate(({ n, k }) => { const b = n === 1 ? document.querySelectorAll('#step-2 .upload-side-togli')[k - 1] : document.querySelector('#scan-pannello-2 .scan-lato-togli[data-lato="' + k + '"]'); if (b.offsetParent || !b.hidden) b.click(); }, { n, k });
+        else { const voce = Object.keys(VOCI)[caso(5)]; await scegli(x.page, n, k, voce); attese[k] = path.basename(VOCI[voce]); }
+        if (togli) attese[k] = null;
+        if (n === 1) assert.deepEqual((await stato(x.page, 1))[2], [attese[1], attese[2]], 'mossa ' + i + ': nei campi ci sono sempre le ultime foto scelte');
+        await x.page.waitForTimeout(caso(4) === 0 ? 700 : caso(200));
+      }
+      for (const k of [1, 2]) {
+        if (FINALE[n][k - 1]) await scegli(x.page, n, k, FINALE[n][k - 1]);
+        else await x.page.evaluate(k => document.querySelector('#scan-pannello-2 .scan-lato-togli[data-lato="' + k + '"]').click(), k);
+      }
+      await finita(x.page);
+      assert.deepEqual(await stato(x.page, n), await stato(y.page, n), 'ospite ' + n + ': come scegliendo solo le foto finali');
+      assert.equal((await valori(x.page, n)).nome, n === 1 ? 'ERMENEGILDA' : 'TEODORICO');
+      assert.deepEqual([x.errori, x.page.workers().length], [[], 0], 'nessun errore, nessun lettore dimenticato');
+    } finally { await Promise.all([x.chiudi(), y.chiudi()]); }
+  }
+});
+
+test('«Annulla» toglie solo ciò che ha scritto la scansione: quello che l\'ospite ha scritto o corretto dopo la lettura resta', async () => {
+  const x = await apri(), p = x.page;
+  try {
+    await iniziaFlusso(p);
+    await scegliScansione(p, 2);
+    await vaiAlPasso(p, 3);
+    await caricaPerOspite(p, 2, file('passaporto-de.jpg'));
+    await attendiFine(p, 2, [1]);
+    assert.equal((await valori(p, 2)).nome, 'TEODORICO');
+    await p.fill('[name="ospite2_nome"]', 'TEODORICO MARIA');
+    await imposta(p, 2, { luogo_nascita: 'Francia' });
+    await p.click('#scan-pannello-2 .scan-annulla');
+    const v = await valori(p, 2);
+    assert.deepEqual([v.cognome, v.nascita, v.genere, v.cittadinanza], ['', '', '', ''], 'tolti i dati letti');
+    assert.deepEqual([v.nome, v.luogo_nascita], ['TEODORICO MARIA', 'Francia'], 'restano la correzione e il campo scritto a mano');
+  } finally { await x.chiudi(); }
+});
+
+test('lettura del retro che finisce quando l\'ospite è già al riepilogo: il riepilogo mostra gli stessi dati che partono', async () => {
+  const x = await apri(), p = x.page;
+  try {
+    await iniziaFlusso(p);
+    await imposta(p, 2, OSPITE2_A_MANO);
+    await imposta(p, 3, OSPITE3_A_MANO);
+    await p.setInputFiles('#ospite1_documento_fronte', file('patente-it.jpg'));
+    await attendiFine(p, 1, [1]);
+    const prima = await valori(p, 1);
+    assert.equal(prima.nome, 'BERTOLDO');
+    await imposta(p, 1, Object.fromEntries(Object.entries(RESPONSABILE_A_MANO).filter(([k]) => !prima[k])));      // sesso e cittadinanza: sulla patente non ci sono
+    await x.context.route('**/tesseract/worker.min.js', async r => { await new Promise(ok => setTimeout(ok, 4000)); return r.continue(); });
+    await p.setInputFiles('#ospite1_documento_retro', CIE.retro);
+    await avanti(p, '#step-3'); await avanti(p, '#step-4'); await avanti(p, '#step-final');
+    assert.ok((await p.textContent('#summary-content')).includes('BERTOLDO'));
+    await p.waitForFunction(() => document.querySelector('#scan-pannello-1 .scan-avanzamento').hidden, null, { timeout: 60000 });
+    const v = await valori(p, 1), testo = await p.textContent('#summary-content');
+    assert.equal(v.nome, 'ERMENEGILDA', 'il retro ha cambiato i dati');
+    assert.ok(testo.includes('ERMENEGILDA') && !testo.includes('BERTOLDO'), 'riepilogo diverso dai campi: ' + testo.slice(0, 500));
+    const dati = await paga(p, x.srv);
+    assert.equal(dati.ospiti[0].nome, 'ERMENEGILDA');
   } finally { await x.chiudi(); }
 });

@@ -89,7 +89,7 @@ function osservaCaricamenti(s) {
 function statoOspite(n) {
   let s = ospiti.get(n);
   if (!s) {
-    s = { n, pannello: null, disegnato: false, letture: {}, istantanea: null, scritti: new Map(), esito: null, statoLati: {} };
+    s = { n, pannello: null, disegnato: false, letture: {}, istantanea: null, scritti: new Map(), scelti: new Map(), esito: null, statoLati: {} };
     ospiti.set(n, s);
   }
   s.pannello = document.getElementById('scan-pannello-' + n);
@@ -200,6 +200,7 @@ export function interrompi(avvisa) {
   const l = lavoro;
   if (!l) return;
   l.annullato = true;
+  l.ferma();                 // chi aspettava l'OCR smette subito di aspettare e lascia andare l'immagine (prima: allo scadere del tempo, 45 s)
   lavoro = null;
   for (const voce of l.coda || []) { if (voce.tela) azzera(voce.tela); voce.file = null; voce.tela = null; }      // anche le foto in coda
   l.coda = [];
@@ -219,28 +220,31 @@ function chiudiWorker(l) {
 }
 
 async function esegui(s, elenco) {
+  // Una foto nuova al posto di un'altra: quello che si era letto dalla vecchia se ne va subito, come con la ✕ (non a lettura finita: se la
+  // nuova non si leggeva, restavano nei campi i dati della foto tolta, magari di un'altra persona)
+  if (elenco.map(voce => scordaLettura(s, voce.k)).some(Boolean)) ricompila(s);
+  s.esito = null;
+  const esitoBox = s.pannello.querySelector('.scan-esito');
+  if (esitoBox) esitoBox.hidden = true;
   // stesso ospite con una lettura già in corso (per esempio il secondo lato scelto subito dopo il primo): la foto va in coda
   if (lavoro && lavoro.n === s.n && !lavoro.annullato) {
     for (const voce of elenco) {
-      lavoro.coda = lavoro.coda.filter(x => x.k !== voce.k);     // un lato in coda due volte: vale l'ultima foto
+      scarta(lavoro, voce.k);                    // un lato in coda due volte, o in lettura: vale l'ultima foto
       lavoro.coda.push(voce);
-      delete s.letture[voce.k];
       statoLato(s, voce.k, 'scan.inAttesa');
     }
     return;
   }
   if (lavoro) interrompi(true);                  // un altro ospite: una sola lettura alla volta, la nuova sostituisce la precedente
   const l = { n: s.n, annullato: false, worker: null, coda: elenco.slice() };
+  l.fermato = new Promise((_, ko) => { l.ferma = () => ko(errore('annullato')); });
+  l.fermato.catch(() => {});
   lavoro = l;
-  s.esito = null;
-  const esitoBox = s.pannello.querySelector('.scan-esito');
-  if (esitoBox) esitoBox.hidden = true;
   const errori = [];
   let fatti = 0;
   try {
     avanzamento(s, 'scan.preparazione', 0.02);
-    // una foto nuova sostituisce sempre la lettura precedente dello stesso lato (anche se la nuova non si legge)
-    for (const voce of l.coda) { delete s.letture[voce.k]; statoLato(s, voce.k, 'scan.inAttesa'); }
+    for (const voce of l.coda) statoLato(s, voce.k, 'scan.inAttesa');
     while (l.coda.length) {
       const voce = l.coda.shift(), base = fatti;
       l.corrente = voce;
@@ -249,7 +253,7 @@ async function esegui(s, elenco) {
         // l'avanzamento di una lettura interrotta (✕, «Interrompi») non rimette a schermo la barra
         const lettura = await leggiFile(l, voce.tela || voce.file, q => { if (!l.annullato) avanzamento(s, null, (base + q) / (base + 1 + l.coda.length)); });
         if (l.annullato) return;
-        if (voce.tolta) continue;                   // lato tolto con la ✕ mentre si leggeva: la lettura si scarta
+        if (voce.tolta) continue;                   // foto tolta o sostituita mentre si leggeva: la lettura si scarta
         s.letture[voce.k] = lettura;
         statoLato(s, voce.k, lettura.vuota ? (lettura.sfocata ? 'scan.latoSfocato' : 'scan.latoNonLetto') : 'scan.latoLetto');
       } catch (e) {
@@ -276,21 +280,33 @@ async function esegui(s, elenco) {
   concludi(s, errori);
 }
 
+function scordaLettura(s, k) {
+  const cera = !!s.letture[k];
+  delete s.letture[k];
+  return cera;
+}
+// La foto del lato k non serve più (tolta o sostituita): via dalla coda; se la si sta leggendo ci si ferma al primo passaggio utile
+// (controlla) e la lettura si scarta.
+function scarta(l, k) {
+  for (const voce of l.coda) if (voce.k === k) { if (voce.tela) azzera(voce.tela); voce.file = null; voce.tela = null; }
+  l.coda = l.coda.filter(voce => voce.k !== k);
+  if (l.corrente && l.corrente.k === k) l.corrente.tolta = true;
+}
+const inutile = l => l.annullato || !!(l.corrente && l.corrente.tolta);
+function controlla(l) { if (inutile(l)) throw errore('annullato'); }
+
 // ---- ✕ di un lato ----
 // 06/11/2026, richiesta del titolare: la ✕ in alto a destra di un lato toglie la foto o il file sbagliati, e con loro quello che se ne
 // era letto. I campi scritti dalla scansione e non più toccati dall'ospite tornano come prima; poi si ricompila con le letture
-// rimaste (l'altro lato). Quello che l'ospite ha scritto o scelto resta. Una lettura in corso di quel lato si ferma; se dopo c'è
-// l'altro lato, si lascia finire e si scarta.
+// rimaste (l'altro lato). Quello che l'ospite ha scritto o scelto resta. Una lettura in corso di quel lato si ferma e si scarta.
 function togliLato(s, k) {
   const l = lavoro && lavoro.n === s.n && !lavoro.annullato ? lavoro : null;
   if (l) {
     l.tolta = true;
-    for (const voce of l.coda) if (voce.k === k) { if (voce.tela) azzera(voce.tela); voce.file = null; voce.tela = null; }
-    l.coda = l.coda.filter(voce => voce.k !== k);
-    if (l.corrente && l.corrente.k === k) l.corrente.tolta = true;
+    scarta(l, k);
     if (l.corrente && l.corrente.tolta && !l.coda.length) interrompi(false);     // nient'altro da leggere: ci si ferma subito
   }
-  delete s.letture[k];
+  scordaLettura(s, k);
   statoLato(s, k, null);
   if (l && lavoro === l) return;           // la lettura dell'altro lato continua e alla fine ricompila con quello che resta
   ricompila(s);
@@ -301,6 +317,7 @@ function ricompila(s) {
   // nessuna lettura rimasta: i campi tornano come prima della scansione (salvo quelli toccati dall'ospite), nessun messaggio
   togliPropriScritti(s);
   s.istantanea = null;
+  s.scelti.clear();
   s.esito = null;
   const box = s.pannello && s.pannello.querySelector('.scan-esito');
   if (box) { box.hidden = true; box.innerHTML = ''; }
@@ -314,7 +331,7 @@ async function leggiFile(l, file, quota, opzioni) {
   const immagine = tela
     ? { sorgente: file, w: file.width, h: file.height, rotazione: 0, chiudi() {} }      // dalla fotocamera o da un PDF: già un'immagine
     : await decodifica(file);
-  if (l.annullato) { immagine.chiudi(); throw errore('annullato'); }
+  if (inutile(l)) { immagine.chiudi(); throw errore('annullato'); }
   let pagina = null;
   try {
     pagina = preparaPagina(immagine, opzioni && opzioni.latoMax);
@@ -326,7 +343,7 @@ async function leggiFile(l, file, quota, opzioni) {
   try {
     const sfocata = I.nitidezza(pagina.g, pagina.w, pagina.h) < 18;
     if (!l.worker) l.worker = await avviaWorker(l, q => quota(0.05 + 0.25 * q));
-    if (l.annullato) throw errore('annullato');
+    controlla(l);
     quota(0.35);
     // 1) righe di testo e MRZ cercate su una copia piccola, senza OCR (pochi decimi di secondo): l'OCR leggerà solo quelle
     //    zone, ritagliate dritte, e non la tovaglia, il portafoglio o i disegni intorno al documento
@@ -338,19 +355,19 @@ async function leggiFile(l, file, quota, opzioni) {
     const scala = pagina.w / pw;
     let mrz = null, stampato = null;
     if (an.mrz) mrz = await leggiZonaMrz(l, pagina, an.mrz, scala, resto);
-    if (l.annullato) throw errore('annullato');
+    controlla(l);
     quota(0.6);
     // 2) testo stampato: serve se non c'è una MRZ buona, e sul passaporto per il luogo di nascita (la MRZ non lo contiene)
     //    In un PDF fronte e retro possono stare sulla stessa pagina (la scansione di un A4): lì il testo si legge anche con la MRZ
     if (an.testo && (!mrz || mrz.formato === 'TD3' || mrz.verificate < 2 || (opzioni && opzioni.pdf)) && resto() > MINIMO_PASSAGGIO) {
       stampato = await leggiZonaTesto(l, pagina, an.testo, scala, resto);
-      if (l.annullato) throw errore('annullato');
+      controlla(l);
       // patente: numero (campo 5) e ufficio di rilascio (4c) possono stare in un gruppo di righe più in basso, staccato dal resto da
       // righe che la ricerca scarta (date con le barre): si legge anche la zona allargata, solo per completare i campi che mancano
       // (06/11/2026, patente del titolare). La carta d'identità e gli altri documenti restano come prima.
       if (stampato && stampato.indizi && stampato.indizi.patente && !stampato.numero && !soloRetroPatente(stampato) && an.testoEsteso && resto() > MINIMO_PASSAGGIO) {
         const esteso = await leggiZonaTesto(l, pagina, an.testoEsteso, scala, resto);
-        if (l.annullato) throw errore('annullato');
+        controlla(l);
         if (esteso) completaStampato(stampato, esteso);
       }
     }
@@ -484,11 +501,12 @@ async function leggiZonaTesto(l, pagina, zt, scala, resto) {
 // chiuso (Tesseract.js lo segnalerebbe come errore non gestito). Con i byte l'invio al worker parte subito, senza attese.
 async function riconosci(l, tela, parametri, ms) {
   const png = await conTempo(new Promise(fatto => tela.toBlob(fatto)), ms, 'timeout');
-  if (l.annullato) throw errore('annullato');
+  controlla(l);
   if (!png) throw errore('errore');
   const byte = new Uint8Array(await png.arrayBuffer());
-  if (l.annullato || !l.worker) throw errore('annullato');
-  return conTempo(l.worker.recognize(byte, parametri, { text: true, blocks: true }), ms, 'timeout');
+  controlla(l);
+  if (!l.worker) throw errore('annullato');
+  return conTempo(Promise.race([l.worker.recognize(byte, parametri, { text: true, blocks: true }), l.fermato]), ms, 'timeout');
 }
 
 // Un passaggio dell'OCR su una matrice di grigi (la tela si azzera subito dopo).
@@ -500,7 +518,7 @@ async function ocr(l, img, w, h, parametri, resto) {
   p.fill(0);
   try {
     const r = await riconosci(l, c, parametri, Math.max(MINIMO_PASSAGGIO, resto()));
-    if (l.annullato) throw errore('annullato');
+    controlla(l);
     return r && r.data;
   } finally {
     azzera(c);
@@ -587,7 +605,7 @@ async function leggiTela(l, tela, resto) {
   } finally {
     if (piccola !== tela) azzera(piccola);
   }
-  if (l.annullato) throw errore('annullato');
+  controlla(l);
   const righe = righeDaRisultato(prima && prima.data);
   const testo = righe.map(r => r.testo);
   const opz = { oggi: Date.now(), stati: ctx.stati, province: ctx.province };
@@ -612,7 +630,7 @@ async function leggiTela(l, tela, resto) {
     const fascia = ritagliaMrz(tela, zona);
     try {
       const seconda = await riconosci(l, fascia, { tessedit_char_whitelist: MRZ_LETTERE, tessedit_pageseg_mode: '6' }, Math.max(MINIMO_PASSAGGIO, resto()));
-      if (l.annullato) throw errore('annullato');
+      controlla(l);
       const t2 = righeDaRisultato(seconda && seconda.data).map(r => r.testo);
       const m2 = L.trovaMrz(t2);
       const letta = m2 && L.leggiMrz(m2.righe, Date.now());
@@ -656,7 +674,7 @@ function supportaSimd() {
 }
 
 async function avviaWorker(l, quota) {
-  const T = await conTempo(caricaTesseract(), TEMPI.preparazione, 'offline');
+  const T = await conTempo(Promise.race([caricaTesseract(), l.fermato]), TEMPI.preparazione, 'offline');
   let scaduto = false;
   const creazione = T.createWorker('eng', 1, {
     workerPath: new URL('tesseract/worker.min.js', VENDOR).href,
@@ -671,7 +689,7 @@ async function avviaWorker(l, quota) {
   // se il tempo scade mentre il worker si sta avviando, appena esiste si chiude (niente worker dimenticati in memoria)
   creazione.then(w => { if (scaduto || l.annullato) { try { w.terminate(); } catch (e) { /* già chiuso */ } } }, () => {});
   try {
-    const w = await conTempo(creazione, TEMPI.preparazione, 'offline');
+    const w = await conTempo(Promise.race([creazione, l.fermato]), TEMPI.preparazione, 'offline');
     // lettura interrotta mentre il worker si avviava: è già chiuso (qui sopra), non gli si manda più nulla
     if (l.annullato) throw errore('annullato');
     await w.setParameters({ user_defined_dpi: '300' });
@@ -843,7 +861,7 @@ function scalaNativa(immagini, r) {
 // chiude con il worker di PDF.js.
 async function leggiPdf(l, file, quota) {
   const lib = await caricaPdfjs();
-  if (l.annullato) throw errore('annullato');
+  controlla(l);
   // il PDF già in memoria (nessuno scaricamento); i decoder delle immagini (JPEG 2000, JBIG2) dal sito; caratteri non inclusi nel
   // PDF sostituiti con quelli del sistema (nessun file di caratteri da altri domini)
   const compito = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: new URL('pdfjs/wasm/', VENDOR).href, useSystemFonts: true, enableXfa: false });
@@ -864,11 +882,11 @@ async function leggiPdf(l, file, quota) {
   try {
     const doc = await pdf(conTempo(compito.promise, TEMPI.lettura, 'timeout'));
     const pagine = Math.min(doc.numPages, PAGINE_PDF);
-    tutte: for (let i = 1; i <= pagine && !l.annullato; i++) {
+    tutte: for (let i = 1; i <= pagine && !inutile(l); i++) {
       const pagina = await pdf(doc.getPage(i));
       pagineAperte.push(pagina);
       const { riquadri, misure } = await pdf(riquadriPagina(lib, pagina));
-      for (let j = 0; j < riquadri.length && !l.annullato; j++) {
+      for (let j = 0; j < riquadri.length && !inutile(l); j++) {
         if (Date.now() - inizio > TEMPI.lettura) break tutte;          // un PDF non dura più di una foto lenta
         const pz = { pagina, r: riquadri[j], misure: misure[j], lettura: null };
         pezzi.push(pz);
@@ -881,14 +899,14 @@ async function leggiPdf(l, file, quota) {
     const tot = pezzi.length ? unisciLetture(pezzi.map(pz => pz.lettura).filter(Boolean)) : null;
     const di = pezzi.filter(pz => pz.misure.length > 1 && daRileggere(pz.lettura, tot));
     for (const [n, pz] of di.entries()) {
-      if (l.annullato || Date.now() - inizio > TEMPI.lettura / 2) break;
+      if (inutile(l) || Date.now() - inizio > TEMPI.lettura / 2) break;
       await leggi(pz, 1, 0.8 + 0.2 * n / di.length, 0.8 + 0.2 * (n + 1) / di.length);
     }
   } finally {
     for (const p of pagineAperte) { try { p.cleanup(); } catch (e) { /* già chiusa */ } }
     try { await compito.destroy(); } catch (e) { /* già chiuso */ }      // chiude il documento e il worker di PDF.js
   }
-  if (l.annullato) throw errore('annullato');
+  controlla(l);
   const letture = pezzi.map(pz => pz.lettura).filter(Boolean);
   if (!letture.length) throw errore('pdf');
   return unisciLetture(letture);
@@ -1132,17 +1150,20 @@ function togliSegni(n) {
   for (const k of ORDINE) { const el = campo(n, k); if (el) { el.classList.remove('scan-letto', 'scan-verifica'); visibile(el).classList.remove('scan-letto', 'scan-verifica'); } }
 }
 
+// «Annulla»: tornano come prima i campi scritti dalla scansione, o scelti con «Usa quello letto». Quello che l'ospite ha scritto o corretto
+// dopo la lettura resta (prima si perdeva: tutti i campi tornavano a com'erano prima della foto).
 function ripristina(s) {
   const ist = s.istantanea;
   if (!ist) return;
   for (const k of ORDINE) {
-    const el = campo(s.n, k);
-    if (!el || ist.valori[k] == null) continue;
+    const el = campo(s.n, k), scritto = s.scelti.has(k) ? s.scelti.get(k) : s.scritti.get(k);
+    if (!el || ist.valori[k] == null || scritto == null || el.value !== scritto) continue;
     if (el.value !== ist.valori[k]) imposta(el, ist.valori[k]);
     if (k === 'nascita') { const t = testoData(el); if (t && ist.testoNascita != null) t.value = ist.testoNascita; }
   }
   togliSegni(s.n);
   s.scritti.clear();
+  s.scelti.clear();
 }
 
 // Toglie solo ciò che ha scritto la scansione e che l'ospite non ha più toccato (prima di riapplicare letture nuove).
@@ -1232,6 +1253,7 @@ function concludi(s, errori) {
   if (errori.includes('timeout') && comb.esito !== 'nessun_dato') avvisi.push({ codice: 'timeout_parziale' });
   s.esito = { messaggio, tipo, scritti, conflitti, avvisi };
   mostraEsito(s);
+  if (ctx.compilato) ctx.compilato(s.n);
 }
 
 function mostraEsito(s) {
@@ -1277,7 +1299,7 @@ function azioneEsito(s, azione, indice) {
     if (!c) return;
     if (azione === 'usa') {
       const el = campo(s.n, c.campo);
-      if (el && imposta(el, c.letto)) segna(el, c.affidabilita);      // scelta dell'ospite: una nuova lettura non la toglie
+      if (el && imposta(el, c.letto)) { segna(el, c.affidabilita); s.scelti.set(c.campo, el.value); }      // scelta dell'ospite: una nuova lettura non la toglie
     }
     e.conflitti = e.conflitti.filter((_, i) => i !== indice);
   }
