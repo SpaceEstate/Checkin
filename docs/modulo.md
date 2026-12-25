@@ -57,7 +57,8 @@ questa domanda** (limite di Safari): lì protegge solo il gesto «indietro», ch
 | Salvataggio dei dati prima del pagamento | 45 secondi | messaggio, si riprova |
 | Creazione del pagamento (`ATTESA_PAGAMENTO`) | 30 secondi | messaggio, si riprova |
 
-Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). Prima verifica e pagamento aspettavano per sempre.
+Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). Prima verifica e pagamento aspettavano per sempre. Per la pagina
+finale vedi `docs/pagamento.md`, «Pagina di esito».
 
 - **Una richiesta alla volta.** Invio premuto più volte fa una sola ricerca. Chi durante la ricerca sceglie «Non ho il numero» non viene più
   riportato indietro da una risposta tardiva.
@@ -67,5 +68,5 @@ Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). 
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): tredici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): quattordici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

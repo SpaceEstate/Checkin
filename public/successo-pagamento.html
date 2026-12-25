@@ -204,6 +204,11 @@
             to { opacity: 1; }
         }
 
+        /* Finché i dettagli non arrivano il riquadro è già alto circa quanto sarà: la pagina non scende di colpo sotto le dita */
+        .in-attesa { display: grid; place-items: center; min-height: 245px; }
+        .code-box.loading { display: block; }
+        @media (max-width: 460px) { .in-attesa { min-height: 330px; } }
+
         .error {
             color: #e74c3c;
             background: #fdf2f2;
@@ -384,7 +389,7 @@
             color: #1e1917;
         }
         .info-item { border-bottom: 1px solid #dccfb6; padding: 10px 0; gap: 12px; }
-        .info-label { color: #6c5f55; font-weight: 500; }
+        .info-label { color: #6c5f55; font-weight: 500; white-space: nowrap; }
         .info-value { color: #1e1917; font-weight: 700; text-align: right; }
         .code-section {
             background: #fff;
@@ -418,6 +423,8 @@
         }
         .code-desc, .code-note { color: #6c5f55; opacity: 1; }
         .error { color: #a33; background: rgba(170, 51, 51, .07); border-color: rgba(170, 51, 51, .22); }
+        #booking-details .error { padding: 14px 16px; border-radius: 12px; }
+        #btn-riprova { margin-top: 14px; }
         .btn {
             font-family: 'Manrope', 'Manrope ripiego', 'Helvetica Neue', system-ui, sans-serif;
             font-weight: 600;
@@ -447,7 +454,7 @@
         <div class="info-grid">
             <div class="info-card">
                 <h2 data-i18n="successPage.bookingDetailsTitle">📋 Dettagli prenotazione</h2>
-                <div id="booking-details">
+                <div id="booking-details" class="in-attesa">
                     <div class="loading" data-i18n="successPage.loadingDetails">Caricamento dettagli...</div>
                 </div>
             </div>
@@ -473,118 +480,72 @@
         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let ultimaSessione = null;      // dati ricevuti: servono a riscrivere data e appartamento quando l'ospite cambia lingua
         let datiMostrati = false;       // dettagli e codice già a schermo: un errore successivo non deve cancellarli
+        let inCaricamento = false;      // una lettura alla volta
+        let daRiprovare = false;        // lettura fallita per colpa della rete o del server: si riprova da soli appena possibile
+        const sessionId = new URLSearchParams(window.location.search).get('session_id');
+        const ATTESA = 15000;           // ogni tentativo: un server che non risponde non lascia la pagina ferma su «Caricamento dettagli…»
 
         // Dati del pagamento, con tre tentativi (subito, dopo 1,5 e dopo 3 secondi): un errore di rete o del server di un momento non
         // deve mostrare «Errore nel caricamento» a chi ha appena pagato. Prima bastava una risposta mancata.
-        async function leggiSessione(sessionId) {
+        async function leggiSessione() {
             let ultimoErrore = new Error('nessuna risposta');
             for (const attesa of [0, 1500, 3000]) {
                 if (attesa) await new Promise(ok => setTimeout(ok, attesa));
+                const controllo = new AbortController(), scadenza = setTimeout(() => controllo.abort(), ATTESA);
                 try {
                     const response = await fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`, {
                         method: 'GET',
                         headers: {
                             'Accept': 'application/json'
-                        }
+                        },
+                        signal: controllo.signal
                     });
                     if (response.ok) return await response.json();
                     ultimoErrore = new Error(`Errore HTTP: ${response.status}`);
-                    if (response.status === 404) break;      // la sessione non esiste: riprovare non serve
+                    if (response.status === 404) { ultimoErrore.definitivo = true; break; }      // la sessione non esiste: riprovare non serve
                 } catch (e) {
                     ultimoErrore = e;
+                } finally {
+                    clearTimeout(scadenza);
                 }
             }
             throw ultimoErrore;
         }
 
+        // Dettagli e codice a schermo. Se la rete manca si riprova con «Riprova», quando torna la rete e quando l'ospite riapre la pagina.
         async function caricaDatiPagamento() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const sessionId = urlParams.get("session_id");
-    const langParam = urlParams.get("lang");
-    if (langParam && ['it', 'en', 'de'].includes(langParam)) {
-        impostaLingua(langParam);
-    }
-    
-    console.log("🔍 Session ID:", sessionId);
+            if (inCaricamento || datiMostrati) return;
+            inCaricamento = true;
+            daRiprovare = false;
+            const attesa = document.getElementById('booking-details');
+            attesa.className = 'in-attesa';
+            attesa.innerHTML = `<div class="loading" data-i18n="successPage.loadingDetails">${t('successPage.loadingDetails')}</div>`;
 
-    if (!sessionId) {
-        mostraErrore(t('successPage.sessionNotFound'));
-        return;
-    }
-
-    // Rete di sicurezza: se il webhook di Stripe non fosse arrivato, questa chiamata fa elaborare comunque il check-in. È la stessa
-    // elaborazione del webhook ed è idempotente (se è già stata fatta non cambia nulla). Silenziosa: l'ospite non vede nulla.
-    if (!sessionId.startsWith('test_session_')) {
-        fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&elabora=1`, { method: 'GET', keepalive: true }).catch(() => {});
-    }
-
-    try {
-        console.log("📡 Caricamento dati sessione...");
-        
-        const sessionData = await leggiSessione(sessionId);
-        console.log("✅ Dati sessione ricevuti:", sessionData);
-
-        ultimaSessione = sessionData;
-        mostraDettagliPrenotazione(sessionData);
-        mostraCodiciCassetta(sessionData.codiciCassetta);
-        datiMostrati = true;
-
-        sessionStorage.removeItem('datiPrenotazione');
-        sessionStorage.removeItem('paymentTimestamp');
-
-    } catch (error) {
-        console.error("❌ Errore nel caricamento:", error);
-        tentaRecuperoDaSessionStorage();
-    }
-}
-
-        async function tentaRecuperoDaSessionStorage() {
-    try {
-        const datiSalvati = sessionStorage.getItem('datiPrenotazione');
-        
-        if (datiSalvati) {
-            const datiPrenotazione = JSON.parse(datiSalvati);
-            console.log("✅ Dati recuperati da sessionStorage:", datiPrenotazione);
-            
-            mostraDettagliPrenotazione(datiPrenotazione);
-
-            // I codici non vengono più calcolati qui (erano in chiaro nel file
-            // pubblico). Se la prima chiamata a get-session è fallita, ci
-            // riproviamo solo per i codici; se fallisce anche questa,
-            // mostriamo un messaggio sicuro invece di inventare un codice.
-            const sessionId = new URLSearchParams(window.location.search).get("session_id");
-            let codici = null;
-            if (sessionId) {
-                try {
-                    const resp = await fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&lang=${getLingua()}`);
-                    if (resp.ok) {
-                        const dati = await resp.json();
-                        codici = dati.codiciCassetta;
-                    }
-                } catch (e) {
-                    console.warn("⚠️ Secondo tentativo di recupero codici fallito:", e);
-                }
+            // Rete di sicurezza: se il webhook di Stripe non fosse arrivato, questa chiamata fa elaborare comunque il check-in. È la stessa
+            // elaborazione del webhook ed è idempotente (se è già stata fatta non cambia nulla). Silenziosa: l'ospite non vede nulla.
+            if (!sessionId.startsWith('test_session_')) {
+                fetch(`/api/get-session?session_id=${encodeURIComponent(sessionId)}&elabora=1`, { method: 'GET', keepalive: true }).catch(() => {});
             }
-            mostraCodiciCassetta(codici);
-            
-            sessionStorage.removeItem('datiPrenotazione');
-            sessionStorage.removeItem('paymentTimestamp');
-        } else {
-            mostraErrore(t('successPage.noDataForSession'));
+
+            try {
+                ultimaSessione = await leggiSessione();
+                titolo('successPage.mainTitle', '✅');      // anche dopo un errore: la pagina torna quella di sempre
+                mostraDettagliPrenotazione(ultimaSessione);
+                mostraCodiciCassetta(ultimaSessione.codiciCassetta);
+                datiMostrati = true;
+            } catch (error) {
+                console.error('❌ Dati del pagamento non letti:', error && error.message);
+                daRiprovare = !(error && error.definitivo);
+                mostraErrore(daRiprovare ? 'successPage.networkError' : 'successPage.noDataForSession');
+            } finally {
+                inCaricamento = false;
+            }
         }
-    } catch (error) {
-        console.error("❌ Errore nel recupero da sessionStorage:", error);
-        mostraErrore(t('successPage.errorLoadingSaved'));
-    }
-}
+        const riprova = () => { if (daRiprovare) caricaDatiPagamento(); };
 
         function mostraDettagliPrenotazione(sessionData) {
             const container = document.getElementById('booking-details');
-            
-            if (!sessionData) {
-                container.innerHTML = `<div class="error">${t('successPage.dataNotAvailable')}</div>`;
-                return;
-            }
+            container.className = '';
 
             // Formatta la data
             let dataCheckin = 'N/A';
@@ -601,7 +562,6 @@
                 });
             }
 
-            // CORREZIONE: Gestisce sia formato API che sessionStorage
             const totale = sessionData.totale || sessionData.amount_total || '0.00';
             const numeroOspiti = sessionData.numeroOspiti || 'N/A';
             const numeroNotti = sessionData.numeroNotti || 'N/A';
@@ -645,68 +605,62 @@
         // ricalcolati in chiaro anche qui, in un file pubblico scaricabile
         // da chiunque anche senza aver pagato.
         function mostraCodiciCassetta(codici) {
-    const codiceElement = document.getElementById('codice-cassetta');
-
-    if (!codici || codici.length === 0 || !codici.some(c => c.codice)) {
-        codiceElement.innerHTML = `<div class="error">${t('successPage.codeNotAvailable')}</div>`;
-        return;
-    }
-
-    // descrizione dell'appartamento nella lingua scelta ADESSO (quella ricevuta è nella lingua del momento del caricamento)
-    const descrizione = cassetta => /^torre$/i.test(cassetta.nome || '') ? t('apt.torreDescLong') : /^corte$/i.test(cassetta.nome || '') ? t('apt.corteDescLong') : cassetta.descrizione;
-
-    // ✅ Genera HTML in base al numero di appartamenti
-    if (codici.length === 1) {
-        // Un solo appartamento
-        codiceElement.textContent = codici[0].codice;
-        codiceElement.classList.remove('loading');
-    } else {
-        // Entrambi gli appartamenti
-        codiceElement.innerHTML = `
-            <div class="multi-codes">
-                ${codici.map(cassetta => `
-                    <div class="code-item">
-                        <div class="code-label">🏠 ${esc(cassetta.nome)}</div>
-                        <div class="code-number">${esc(cassetta.codice)}</div>
-                        <small class="code-desc">${esc(descrizione(cassetta))}</small>
-                    </div>
-                `).join('')}
-            </div>
-        `;
-        codiceElement.classList.remove('loading');
-        codiceElement.style.fontSize = '1.2rem'; // Riduci font per contenere entrambi
-    }
-
-    console.log('🔑 Codici cassetta mostrati:', codici.map(c => c.nome).join(', '));
-}
-
-        function mostraErrore(messaggio) {
-            // Aggiorna dettagli prenotazione
-            const bookingDetails = document.getElementById('booking-details');
-            if (bookingDetails) {
-                bookingDetails.innerHTML = `<div class="error">${messaggio}</div>`;
-            }
-
-            // Aggiorna codice cassetta
             const codiceElement = document.getElementById('codice-cassetta');
-            if (codiceElement) {
-                codiceElement.textContent = t('successPage.errorLoadingTitle');
+            codiceElement.classList.remove('error');
+
+            if (!codici || codici.length === 0 || !codici.some(c => c.codice)) {
+                codiceElement.innerHTML = `<div class="error" data-i18n="successPage.codeNotAvailable">${t('successPage.codeNotAvailable')}</div>`;
+                return;
+            }
+
+            // descrizione dell'appartamento nella lingua scelta ADESSO (quella ricevuta è nella lingua del momento del caricamento)
+            const descrizione = cassetta => /^torre$/i.test(cassetta.nome || '') ? t('apt.torreDescLong') : /^corte$/i.test(cassetta.nome || '') ? t('apt.corteDescLong') : cassetta.descrizione;
+
+            // ✅ Genera HTML in base al numero di appartamenti
+            if (codici.length === 1) {
+                // Un solo appartamento
+                codiceElement.textContent = codici[0].codice;
                 codiceElement.classList.remove('loading');
-                codiceElement.classList.add('error');
+            } else {
+                // Entrambi gli appartamenti
+                codiceElement.innerHTML = `
+                    <div class="multi-codes">
+                        ${codici.map(cassetta => `
+                            <div class="code-item">
+                                <div class="code-label">🏠 ${esc(cassetta.nome)}</div>
+                                <div class="code-number">${esc(cassetta.codice)}</div>
+                                <small class="code-desc">${esc(descrizione(cassetta))}</small>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                codiceElement.classList.remove('loading');
+                codiceElement.style.fontSize = '1.2rem'; // Riduci font per contenere entrambi
             }
+        }
 
-            // Cambia il titolo
+        // Titolo e icona in cima alla pagina; `chiave` di i18n.js, così cambiano lingua da soli
+        function titolo(chiave, icona) {
             const title = document.querySelector('.success-title');
-            if (title) {
-                title.removeAttribute('data-i18n');
-                title.textContent = t('successPage.errorLoadingTitle');
-            }
+            title.setAttribute('data-i18n', chiave);
+            title.textContent = t(chiave);
+            document.querySelector('.success-icon').textContent = icona;
+        }
 
-            // Cambia l'icona
-            const icon = document.querySelector('.success-icon');
-            if (icon) {
-                icon.textContent = "❌";
-            }
+        // `chiave`: il testo in i18n.js. Con «Riprova» se l'errore può passare (rete, server)
+        function mostraErrore(chiave) {
+            const bookingDetails = document.getElementById('booking-details');
+            bookingDetails.className = '';
+            bookingDetails.innerHTML = `<div class="error" role="alert" data-i18n="${chiave}">${t(chiave)}</div>` +
+                (daRiprovare ? `<button type="button" id="btn-riprova" class="btn btn-primary" data-i18n="successPage.retry">${t('successPage.retry')}</button>` : '');
+            const pulsante = document.getElementById('btn-riprova');
+            if (pulsante) pulsante.addEventListener('click', riprova);
+
+            const codiceElement = document.getElementById('codice-cassetta');
+            codiceElement.textContent = '••••';
+            codiceElement.classList.remove('loading');
+
+            titolo('successPage.errorLoadingTitle', '❌');
         }
 
         // Cambio di lingua con i dati già a schermo: data e appartamento si riscrivono nella lingua nuova (prima restavano in quella di prima)
@@ -718,17 +672,21 @@
 
         // Inizializzazione
         document.addEventListener('DOMContentLoaded', function() {
-            console.log("🚀 Pagina successo inizializzata");
+            const lingua = new URLSearchParams(window.location.search).get('lang');
+            if (lingua) impostaLingua(lingua);      // solo it, en, de
+            if (!sessionId) return mostraErrore('successPage.sessionNotFound');
             caricaDatiPagamento();
         });
+        window.addEventListener('online', riprova);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) riprova(); });
 
         // Gestione errori globali
         window.addEventListener('error', function(event) {
             console.error('❌ Errore JavaScript:', event.error);
-            // Dettagli e codice già a schermo: un errore qualsiasi arrivato dopo (anche di uno script estraneo, come quelli che alcune
+            // Dettagli e codice già a schermo, o in arrivo: un errore qualsiasi (anche di uno script estraneo, come quelli che alcune
             // app aggiungono alle pagine) non deve cancellarli. Prima al loro posto compariva «Errore nel caricamento».
-            if (datiMostrati) return;
-            mostraErrore(t('successPage.unexpectedError'));
+            if (datiMostrati || inCaricamento || daRiprovare) return;
+            mostraErrore('successPage.unexpectedError');
         });
     </script>
 </body>

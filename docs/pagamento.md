@@ -29,8 +29,10 @@ L'informativa del sito di La Columbera (`privacy.html`, in un altro repository) 
 
 ### Pagina di esito (dal 13/11/2026)
 
-- **Tre tentativi** per leggere i dati del pagamento (subito, dopo 1,5 e dopo 3 secondi): un errore di rete o del server di un momento non mostra più «Errore nel caricamento» a chi ha appena pagato.
-- **Dettagli e codice restano a schermo**: un errore qualsiasi arrivato dopo (anche di uno script estraneo alla pagina) non li cancella.
+- **Tre tentativi** per leggere i dati del pagamento (subito, dopo 1,5 e dopo 3 secondi): un errore di rete o del server di un momento non mostra più «Errore nel caricamento» a chi ha appena pagato. Dal 25/12/2026 ogni tentativo dura al massimo 15 secondi: prima, con un server che non rispondeva, la pagina restava ferma su «Caricamento dettagli…».
+- **Se falliscono tutti** un messaggio dice di controllare la connessione e che il codice arriva anche via email, con il pulsante «Riprova». La pagina riprova anche da sola quando torna la rete e quando l'ospite la riapre (`daRiprovare`), e una volta letti i dati torna quella di sempre. Se il pagamento non esiste (risposta 404) non si riprova.
+- **Niente salta**: finché i dati non arrivano il riquadro dei dettagli è già alto quanto sarà (`.in-attesa`).
+- **Dettagli e codice restano a schermo**: un errore qualsiasi arrivato dopo, o mentre si caricano (anche di uno script estraneo alla pagina), non li cancella.
 - **Valori come testo**: appartamento, numero di ospiti e notti arrivano dal pagamento e si scrivono come testo, mai come HTML.
 - **Lingua e data**: cambiando lingua si aggiornano anche la data e la descrizione dell'appartamento; la data di arrivo è il giorno scelto anche per chi guarda la pagina da un altro fuso orario.
 - **Rielaborazione di riserva solo nei primi 7 giorni** (`GIORNI_RIELABORAZIONE` in `api/get-session.js`): la pagina la chiede a ogni apertura, ma serve solo finché Stripe può ancora ritentare il webhook (circa 3 giorni). Il registro tecnico si cancella dopo 30 giorni: senza questo limite, riaprendo la pagina più tardi l'ospite riceveva di nuovo l'email di benvenuto. Dettagli e codice si leggono sempre.

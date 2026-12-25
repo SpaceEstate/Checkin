@@ -501,3 +501,68 @@ test('«indietro» dopo essere usciti: dalla pagina di Stripe il riepilogo è di
     assert.deepEqual(errori, []);
   } finally { await intero.close(); await srv.chiudi(); }
 });
+
+// ---- Pagina finale ----
+
+test('pagina finale: niente salta quando arrivano i dati; server guasto o muto: un messaggio e «Riprova», e la pagina si riprende da sola quando torna la rete o quando la si riapre; un errore estraneo durante il caricamento non la rovina', async () => {
+  const DATI = { dataCheckin: '2030-12-20', appartamento: 'La Columbera - Torre, Appartamento con 2 camere da letto', numeroOspiti: '2', numeroNotti: '3', totale: '9', codiciCassetta: [{ codice: '0000', nome: 'Torre' }] };
+  const PAGINA = 'successo-pagamento.html?session_id=cs_test_x&lang=it';
+  const spia = () => { window.__salti = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__salti += e.value; }).observe({ type: 'layout-shift', buffered: true }); };
+  const visto = p => p.evaluate(() => ({ titolo: document.querySelector('.success-title').textContent, icona: document.querySelector('.success-icon').textContent, codice: document.getElementById('codice-cassetta').textContent.trim(), riprova: !!document.getElementById('btn-riprova') }));
+  const RIUSCITA = { titolo: 'Pagamento completato!', icona: '✅', codice: '0000', riprova: false };
+  const arrivata = p => p.waitForFunction(() => /0000/.test(document.getElementById('codice-cassetta').textContent));
+  let risposta = async () => { await dormi(700); return DATI; };
+  const api = async (nome, corpo, url) => (nome !== 'get-session' ? undefined : /elabora=1/.test(url) ? { elaborazione: 'completato' } : risposta());
+
+  // dati che arrivano dopo un po', e intanto l'errore di uno script estraneo
+  let x = await apri({ contesto: IPHONE, pagina: PAGINA, initScript: spia, api }), p = x.page;
+  try {
+    await p.evaluate(() => { setTimeout(() => { throw new Error('errore di uno script estraneo'); }, 0); });
+    await arrivata(p); await dormi(300);
+    assert.deepEqual(await visto(p), RIUSCITA);
+    assert.ok(await p.evaluate(() => window.__salti) < 0.05, 'spostamenti: ' + await p.evaluate(() => window.__salti));
+  } finally { await x.chiudi(); }
+
+  // il server dà errore a ogni tentativo: messaggio nelle tre lingue e «Riprova»; poi torna la rete
+  let letture = 0;
+  risposta = async () => { letture++; return { __status: 500, __body: { error: 'Errore interno del server' } }; };
+  x = await apri({ contesto: IPHONE, pagina: PAGINA, api }); p = x.page;
+  try {
+    await p.waitForSelector('#btn-riprova', { timeout: 10000 });
+    assert.equal(letture, 3);
+    assert.deepEqual(await visto(p), { titolo: 'Errore nel caricamento', icona: '❌', codice: '••••', riprova: true });
+    for (const [lingua, testo, pulsante, titolo] of [['en', /check your connection/, 'Try again', 'Error loading data'], ['de', /Ihre Verbindung/, 'Erneut versuchen', 'Fehler beim Laden'], ['it', /controlla la connessione/, 'Riprova', 'Errore nel caricamento']]) {
+      await p.evaluate(l => impostaLingua(l), lingua);
+      assert.match(await p.textContent('#booking-details .error'), testo);
+      assert.equal(await p.textContent('#btn-riprova'), pulsante);
+      assert.equal((await visto(p)).titolo, titolo);
+    }
+    risposta = async () => DATI;
+    await x.context.setOffline(true); await dormi(100); await x.context.setOffline(false);
+    await arrivata(p);
+    assert.deepEqual(await visto(p), RIUSCITA);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+
+  // il server non risponde mai: dopo 15 secondi si passa al tentativo dopo; riaprendo la pagina (o con «Riprova») i dati arrivano
+  for (const modo of ['riapre', 'riprova']) {
+    risposta = () => new Promise(() => {});
+    x = await apri({ contesto: IPHONE, pagina: PAGINA, prepara: c => c.clock.install(), api }); p = x.page;
+    try {
+      for (let i = 0; i < 6 && !(await visto(p)).riprova; i++) { await p.clock.fastForward(15100); await dormi(150); }
+      assert.equal((await visto(p)).riprova, true, modo);
+      risposta = async () => DATI;
+      if (modo === 'riapre') await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); else await p.click('#btn-riprova');
+      await arrivata(p);
+      assert.deepEqual(await visto(p), RIUSCITA);
+    } finally { await x.chiudi(); }
+  }
+
+  // la sessione non esiste: un tentativo solo, e nessun «Riprova»
+  letture = 0; risposta = async () => { letture++; return { __status: 404, __body: { error: 'Sessione non trovata' } }; };
+  x = await apri({ contesto: IPHONE, pagina: PAGINA, api }); p = x.page;
+  try {
+    await p.waitForFunction(() => /Nessun dato disponibile/.test(document.getElementById('booking-details').textContent));
+    assert.deepEqual([letture, (await visto(p)).riprova], [1, false]);
+  } finally { await x.chiudi(); }
+});
