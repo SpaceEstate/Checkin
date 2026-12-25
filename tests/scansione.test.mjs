@@ -147,6 +147,13 @@ const MODIFICHE_DICHIARATE = {
     [`    } catch (e) { resolve(base64String); } };      // telefono senza memoria per la tela: resta il file originale (chi chiama ne controlla il peso)
 `, `    };
 `, '25/12/2026: vedi sopra']
+  ],
+  mostraPagamentoNellaPagina: [
+    [`salvataggio: null, scade: Date.now() + 29 * 60e3,`, `salvataggio: null,`,
+      '25/12/2026: con il telefono bloccato i timer si fermano; la scadenza del pagamento si guarda anche sull\'orologio (pagamentoScaduto)'],
+    [`pagamentoNellaPagina !== stato || pagamentoScaduto()) return;
+    const email`, `pagamentoNellaPagina !== stato) return;
+    const email`, '25/12/2026: vedi sopra; «Paga» su un pagamento scaduto dava errore a ogni tocco']
   ]
 };
 

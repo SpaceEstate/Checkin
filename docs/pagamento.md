@@ -24,7 +24,9 @@ L'informativa del sito di La Columbera (`privacy.html`, in un altro repository) 
 - **Email**: senza email Stripe non conferma il pagamento nella pagina (sulla pagina di Stripe la chiedeva Stripe stessa). Dal 30/10 al 02/11/2026 il campo mancava e ogni pagamento nella pagina finiva con «Il pagamento non è andato a buon fine: controlla i dati della carta e riprova». L'email va **solo a Stripe** (`updateEmail` di Stripe.js, appena l'ospite lascia il campo o al più tardi prima della conferma), non al server del check-in; da Stripe la legge l'elaborazione (`customer_details.email`) per mandare all'ospite l'email con le istruzioni per l'arrivo. Vuota o sbagliata: messaggio sopra il pulsante, nessun addebito. Se la sessione ha già l'email il campo non compare. Prove: `tests/pagamenti.test.mjs` («pagamento nella pagina senza email nella sessione …»).
 - **Carta rifiutata**: il messaggio della banca compare sopra il pulsante e si riprova (anche con un'altra carta).
 - **«← Modifica i dati»**: si chiudono i campi della carta e si torna al pulsante «Continua al pagamento» (un nuovo pagamento verrà creato con i dati aggiornati).
-- **Dopo 30 minuti** il pagamento su Stripe scade: il riquadro si chiude e basta premere di nuovo «Continua al pagamento».
+- **Dopo 30 minuti** il pagamento su Stripe scade: il riquadro si chiude e basta premere di nuovo «Continua al pagamento». Con il telefono bloccato
+  i timer si fermano, quindi l'ora si guarda anche tornando sulla pagina e al tocco su «Paga» (`pagamentoScaduto`, dal 25/12/2026): prima il riquadro
+  restava aperto e ogni tocco dava errore.
 - **La banca chiede una conferma su un'altra pagina** (3D Secure con reindirizzamento): al termine si torna sulla pagina di esito.
 
 ### Pagina di esito (dal 13/11/2026)

@@ -2422,7 +2422,17 @@ const ASPETTO_STRIPE = { theme: 'stripe', labels: 'above',
 // Manrope servito dal check-in stesso (fonts/, con CORS: i campi stanno in un riquadro di Stripe)
 const fontiStripe = () => ['400', '500', '600', '700'].map(w => ({ family: 'Manrope', src: 'url(' + new URL('fonts/manrope-latin-wght-normal.woff2', window.location.href).href + ')', weight: w, display: 'swap' }));
 
-let pagamentoNellaPagina = null; // { element, azioni, timer, inCorso }
+let pagamentoNellaPagina = null; // { element, azioni, timer, scade, inCorso }
+
+// Con il telefono bloccato i timer si fermano: la scadenza della sessione di Stripe si guarda anche sull'orologio, tornando sulla pagina e al
+// tocco su «Paga». Prima, dopo mezz'ora in tasca, il riquadro restava aperto e ogni tocco su «Paga» dava errore.
+function pagamentoScaduto() {
+  const p = pagamentoNellaPagina;
+  if (!p || p.inCorso || Date.now() < p.scade) return false;
+  chiudiPagamentoNellaPagina(t('pay.scaduto'));
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pagamentoScaduto(); });
 
 function chiudiPagamentoNellaPagina(messaggio) {
   const p = pagamentoNellaPagina;
@@ -2462,7 +2472,7 @@ async function mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe) {
   panel.hidden = false;
   if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  const stato = pagamentoNellaPagina = { element: null, azioni: null, inCorso: false, emailSalvata: '', salvataggio: null,
+  const stato = pagamentoNellaPagina = { element: null, azioni: null, inCorso: false, emailSalvata: '', salvataggio: null, scade: Date.now() + 29 * 60e3,
     // la sessione di Stripe scade dopo 30 minuti: si torna al pulsante «Continua al pagamento» (i dati restano nel modulo)
     timer: setTimeout(() => { if (pagamentoNellaPagina === stato && !stato.inCorso) chiudiPagamentoNellaPagina(t('pay.scaduto')); }, 29 * 60e3) };
   try {
@@ -2524,7 +2534,7 @@ async function mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe) {
   };
 
   btn.onclick = async () => {
-    if (stato.inCorso || !stato.azioni || pagamentoNellaPagina !== stato) return;
+    if (stato.inCorso || !stato.azioni || pagamentoNellaPagina !== stato || pagamentoScaduto()) return;
     const email = campoEmail.hidden ? '' : emailScritta();
     if (!campoEmail.hidden && !emailValida(email)) { erroreEmail(email ? 'pay.emailNonValida' : 'pay.emailManca', true); return; }
     stato.inCorso = true; btn.disabled = true; btn.classList.add('is-loading'); btn.textContent = t('pay.inCorso'); err.textContent = '';

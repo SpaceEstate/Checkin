@@ -74,5 +74,5 @@ finale vedi `docs/pagamento.md`, «Pagina di esito».
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): sedici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): diciassette prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

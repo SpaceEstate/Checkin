@@ -502,6 +502,30 @@ test('«indietro» dopo essere usciti: dalla pagina di Stripe il riepilogo è di
   } finally { await intero.close(); await srv.chiudi(); }
 });
 
+test('pagamento scaduto con il telefono in tasca: i timer si fermano, ma tornando sulla pagina o toccando «Paga» si riparte da «Continua al pagamento», con i dati al loro posto', async () => {
+  const STRIPE = STRIPE_FINTO.replace("confirm: function () {", "confirm: function () { window.__conferme = (window.__conferme || 0) + 1;");
+  for (const modo of ['torna sulla pagina', 'tocca «Paga»']) {
+    const x = await apri({ contesto: IPHONE, dominio: DOMINIO, stripe: STRIPE, prepara: c => c.clock.install(), api: nome => (nome === 'crea-pagamento-stripe' ? NELLA_PAGINA : undefined) }), p = x.page;
+    try {
+      await finoAlRiepilogo(p); await conferma(p);
+      await p.click('.btn-payment'); await campiPronti(p);
+      await p.fill('#pay-email', 'ospite@esempio.invalid');
+      await p.clock.setSystemTime(Date.now() + 40 * 60e3);      // 40 minuti dopo: l'ora è andata avanti, i timer no
+      if (modo === 'torna sulla pagina') await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      else await p.click('#btn-paga-ora');
+      await p.waitForFunction(() => document.getElementById('pay-panel').hidden, null, { timeout: 3000 });
+      assert.match(await notifica(p), /30 minuti/, modo);
+      assert.equal(await p.evaluate(() => window.__conferme || 0), 0, 'nessun pagamento tentato su una sessione scaduta');
+      assert.deepEqual([await passoAttivo(p), (await pulsante(p)).attivo], ['step-final', true]);
+      // si riprova: sessione nuova, e «Paga» funziona
+      await p.click('.btn-payment'); await campiPronti(p);
+      assert.equal(pagamenti(x), 2);
+      await p.click('#btn-paga-ora'); await p.waitForFunction(() => window.__conferme === 1);
+      assert.deepEqual(x.errori, []);
+    } finally { await x.chiudi(); }
+  }
+});
+
 // ---- Pagina finale ----
 
 test('pagina finale: niente salta quando arrivano i dati; server guasto o muto: un messaggio e «Riprova», e la pagina si riprende da sola quando torna la rete o quando la si riapre; un errore estraneo durante il caricamento non la rovina', async () => {
