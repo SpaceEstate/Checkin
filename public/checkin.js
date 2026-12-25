@@ -401,8 +401,19 @@ window.toggleComuneProvincia = function(ospiteNum) {
 
 // === GESTIONE VERIFICA PRENOTAZIONE ===
 
+// Una ricerca alla volta (con Invio ripetuto ne partivano altre), per al massimo 20 secondi (se il server non rispondeva, il pulsante restava su
+// «Verifica in corso…» per sempre). La ferma chi intanto sceglie di compilare a mano: prima la risposta tardiva lo riportava al primo passo e
+// riscriveva quello che aveva già scritto.
+const ATTESA_VERIFICA = 20000;
+let verifica = null;
+function fermaVerifica() {
+  if (verifica) verifica.abort();
+  verifica = null;
+}
+
 // Funzione per verificare la prenotazione
 window.verificaPrenotazione = async function() {
+  if (verifica) return;
   const input = document.getElementById('numero-prenotazione');
   const numeroPrenotazione = input?.value?.trim();
   
@@ -418,6 +429,7 @@ window.verificaPrenotazione = async function() {
     btn.disabled = true;
     btn.innerHTML = t('step0.verifyingBtn');
   }
+  const questa = verifica = new AbortController(), scadenza = setTimeout(() => questa.abort(), ATTESA_VERIFICA);
   
   try {
     showNotification(t('notif.ricercaInCorso'), 'info');
@@ -427,7 +439,8 @@ window.verificaPrenotazione = async function() {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ numeroPrenotazione })
+      body: JSON.stringify({ numeroPrenotazione }),
+      signal: questa.signal
     });
 
     // Errore del server (non «numero non trovato», 404, né «troppi tentativi», 429): è un errore, non un numero sbagliato.
@@ -435,6 +448,7 @@ window.verificaPrenotazione = async function() {
     if (response.status >= 500) throw new Error('verifica non riuscita (HTTP ' + response.status + ')');
 
     const result = await response.json();
+    if (verifica !== questa) return;
     
     if (result.found && result.dati) {
       showNotification(t('notif.prenotazioneTrovata'), 'success');
@@ -462,14 +476,17 @@ window.verificaPrenotazione = async function() {
       input?.focus();
     }
   } catch (error) {
+    if (verifica !== questa) return;
     console.error('Errore verifica prenotazione:', error);
-    showNotification(t('notif.erroreVerifica'), 'error');
+    showNotification(senzaRete() || t('notif.erroreVerifica'), 'error');
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = originalText;
     }
     input?.focus();
   } finally {
+    clearTimeout(scadenza);
+    if (verifica === questa) verifica = null;
     // Il pulsante torna sempre com'era, anche dopo una verifica riuscita: il primo passo non si vede più, ma l'ospite può tornarci
     // con «Torna indietro». Prima restava disattivato con «Verifica in corso…» e la prenotazione non si poteva più verificare.
     if (btn) {
@@ -518,6 +535,7 @@ function completaBlocchiPrenotazione() {
 
 // Funzione per saltare la verifica
 window.saltaVerifica = function() {
+  fermaVerifica();
   // Dopo una verifica riuscita e «Torna indietro»: chi sceglie di compilare a mano deve poter cambiare i dati
   if (window.datiPrecompilati) { sbloccaDatiPrenotazione(); aggiornaMaxOspiti(); }
   window.datiPrecompilati = false;
@@ -1723,6 +1741,8 @@ window.closeCamera = function(ospiteNum, lato) {
 }
 
 // === PAGAMENTO ===
+const senzaRete = () => (navigator.onLine === false ? t('notif.senzaRete') : '');
+
 window.procediAlPagamento = async function() {
   const privacyCheckbox = document.getElementById('privacy-presa-visione');
   if (!privacyCheckbox?.checked) {

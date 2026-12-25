@@ -86,6 +86,15 @@ jobs:
           node --test tests/browser/modulo.browser.cjs | tee /tmp/prove-modulo.txt
           grep -q "^# skipped 0$" /tmp/prove-modulo.txt || { echo "::error::alcune prove del modulo sono state saltate"; exit 1; }
 
+      # Tasto «indietro», tocchi ripetuti, rete assente, server lento, uscita e ritorno durante il pagamento (docs/modulo.md).
+      - name: Prove dei gesti e delle attese nel browser
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          set -o pipefail
+          node --test tests/browser/gesti.browser.cjs | tee /tmp/prove-gesti.txt
+          grep -q "^# skipped 0$" /tmp/prove-gesti.txt || { echo "::error::alcune prove dei gesti sono state saltate"; exit 1; }
+
       # Dal primo passo alla pagina finale con le funzioni vere del server (api/); Stripe, database, foglio ed email sono finti.
       - name: Librerie (versioni di api/package-lock.json)
         working-directory: api
