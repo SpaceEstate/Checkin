@@ -4,9 +4,10 @@
 // Uso: node --test tests/browser/gesti.browser.cjs        (serve Playwright: vedi CLAUDE.md, «Prove nel browser»)
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { chromium } = require('playwright');
 const { avvia } = require('./server-prova.cjs');
-const { DOC, IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
+const { DOC, IPHONE, STRIPE_FINTO, browser, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
 
 test.before(() => avviaBrowser());
 test.after(chiudiBrowser);
@@ -27,6 +28,53 @@ async function finoAlRiepilogo(page, ospiti = 1) {
   if (ospiti > 1) { await avanti(page, 'step-2', 'step-3'); await compila(page, 2, { nome: 'Anna', genere: 'F' }); }
   await avanti(page, ospiti > 1 ? 'step-3' : 'step-2', 'step-final');
 }
+
+// ---- Apertura ----
+
+test('apertura con la rete lenta: niente si sposta quando arrivano bandiere, logo e caratteri; chi ha scelto il tedesco non vede la pagina in italiano nemmeno per un attimo; se gli script non arrivano il testo compare lo stesso', async () => {
+  // La pagina arriva in due pezzi, come su una rete lenta: prima il testo, poi (dopo mezzo secondo, o mai) gli script in fondo
+  let origine, resto = true;
+  const lento = http.createServer(async (q, r) => {
+    const v = await fetch(origine + q.url.slice(1)), tipo = v.headers.get('content-type') || '', dati = Buffer.from(await v.arrayBuffer());
+    r.writeHead(v.status, { 'content-type': tipo });
+    if (!/html/.test(tipo)) return r.end(dati);
+    const html = dati.toString(), i = html.indexOf('<script', html.indexOf('<body'));
+    r.write(html.slice(0, i)); await dormi(500);
+    if (resto) r.end(html.slice(i));
+  });
+  await new Promise(ok => lento.listen(0, '127.0.0.1', ok));
+  const spia = () => {
+    window.__visti = new Set(); window.__salti = 0;
+    const g = () => { const h = document.querySelector('h1'); if (h && getComputedStyle(h).visibility === 'visible') window.__visti.add(h.textContent.trim()); requestAnimationFrame(g); };
+    requestAnimationFrame(g);
+    new PerformanceObserver(l => { for (const e of l.getEntries()) window.__salti += e.value; }).observe({ type: 'layout-shift', buffered: true });
+  };
+  const apriLento = (pagina, lingua) => apri({ contesto: IPHONE, lingua, initScript: spia, prepara: (c, srv) => { origine = srv.url; }, indirizzo: 'http://127.0.0.1:' + lento.address().port + '/' + pagina });
+  const visto = p => p.evaluate(() => ({ titoli: [...window.__visti], salti: window.__salti, bandiere: document.querySelectorAll('.lang-flag').length, attesa: document.documentElement.classList.contains('da-tradurre') }));
+  try {
+    for (const [pagina, lingua, titolo] of [['', undefined, 'Check-in Ospiti'], ['', 'de', 'Gäste-Check-in'], ['#k=PROVA1&lang=de', undefined, 'Gäste-Check-in'], ['#k=PROVA1&lang=it', 'de', 'Check-in Ospiti'],
+      ['successo-pagamento.html?session_id=cs_test_x&lang=de', undefined, 'Zahlung abgeschlossen!']]) {
+      const x = await apriLento(pagina, lingua);
+      try {
+        await dormi(500);
+        const v = await visto(x.page), dove = pagina + ' ' + (lingua || '');
+        assert.deepEqual(v.titoli, [titolo], dove);
+        assert.equal(v.bandiere, 3, dove);
+        if (!pagina) assert.equal(await x.page.evaluate(() => getComputedStyle(document.getElementById('step-0')).animationName), 'none', 'il primo passo è già lì, senza dissolvenza');
+        assert.equal(v.attesa, false, dove);
+        if (!pagina) assert.ok(v.salti < 0.01, dove + ': spostamenti ' + v.salti);
+        assert.deepEqual(x.errori, []);
+      } finally { await x.chiudi(); }
+    }
+    resto = false;      // la rete cade a metà: resta il testo, in italiano, non una pagina vuota
+    const context = await browser().newContext(IPHONE), p = await context.newPage();
+    const srv = await avvia({ scansione: 'spenta' }); origine = srv.url;
+    await context.addInitScript(() => { try { localStorage.setItem('columbera_lingua', 'de'); } catch (e) { /* nulla */ } });
+    await p.goto('http://127.0.0.1:' + lento.address().port + '/', { waitUntil: 'commit' });
+    await p.waitForFunction(() => { const h = document.querySelector('h1'); return h && getComputedStyle(h).visibility === 'visible'; }, null, { timeout: 5000 });
+    await context.close(); await srv.chiudi();
+  } finally { lento.closeAllConnections(); lento.close(); }
+});
 
 // ---- «Indietro» ----
 
@@ -250,6 +298,21 @@ test('telefoni stretti (320 e 360 px) nelle tre lingue: nessun campo sotto i 16 
     } finally { await x.chiudi(); }
   }));
   for (const e of esiti) if (e.status === 'rejected') throw e.reason;
+});
+
+test('tasti della lingua: su ogni telefono stanno su una riga sola e dentro la pagina, nel modulo e nella pagina finale', async () => {
+  for (const [pagina, riquadro] of [['', '.container'], ['successo-pagamento.html?session_id=cs_test_x&lang=it', '.success-container']]) {
+    const x = await apri({ contesto: IPHONE, pagina }), p = x.page;
+    try {
+      await p.evaluate(() => document.fonts.ready);
+      for (const larghezza of [320, 360, 375, 390, 412, 430, 440, 460, 461, 480, 600, 768]) {
+        await p.setViewportSize({ width: larghezza, height: 800 });
+        const d = await p.evaluate(sel => { const c = document.querySelector(sel).getBoundingClientRect(), b = [...document.querySelectorAll('.lang-flag')].map(e => e.getBoundingClientRect());
+          return { righe: new Set(b.map(r => Math.round(r.top))).size, dentro: b.every(r => r.left >= c.left + 8 && r.right <= c.right - 8) }; }, riquadro);
+        assert.deepEqual(d, { righe: 1, dentro: true }, larghezza + ' px, ' + riquadro);
+      }
+    } finally { await x.chiudi(); }
+  }
 });
 
 test('tacca e rotazione: barra di avanzamento e avvisi restano sotto la tacca, e girando il telefono i margini della pagina non si perdono', async () => {

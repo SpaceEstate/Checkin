@@ -1340,4 +1340,5 @@ function inizializzaSelettoreLingua() {
 document.addEventListener('DOMContentLoaded', () => {
   inizializzaSelettoreLingua();
   applicaTraduzioni(document);
+  document.documentElement.classList.remove('da-tradurre');   // messa in testa alla pagina: da qui il testo è nella lingua giusta
 });

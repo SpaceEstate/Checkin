@@ -3,6 +3,17 @@
 Dal 25/12/2026. Regola: chi compila non perde quello che ha scritto e di pagamento ne parte uno solo, qualunque cosa tocchi. Sul telefono
 dell'ospite non si salva nessun dato: ciò che ha scritto vive nella pagina aperta.
 
+## Apertura
+
+- **Niente si sposta.** Le bandiere le mette `i18n.js` quando arriva: il loro posto è già riservato (`.language-selector`), e il logo dichiara le sue
+  misure. Finché i caratteri del sito non sono arrivati si usano quelli del telefono portati alle stesse larghezze (`fonts.css`, «ripieghi»).
+- **Chi ha scelto inglese o tedesco non vede mai la pagina in italiano**: due righe in testa alle pagine riconoscono la lingua prima di mostrare il
+  testo (`html.da-tradurre`), che compare già tradotto. Se gli script non arrivano, dopo 3 secondi compare comunque, in italiano.
+- **Il primo passo è già lì**: la dissolvenza di mezzo secondo resta solo nel passaggio da un passo all'altro (`.subito`).
+- **Caratteri e logo leggeri**, gli stessi file di La Columbera: Fraunces 73 KB invece di 150, Pinyon Script 27 invece di 39, logo 23 invece di 62.
+- Fino a 460 px di larghezza i tasti delle lingue mostrano la sigla (IT, EN, DE). Prima solo fino a 400: sui telefoni da 412-440 px, i più comuni,
+  andavano su due righe e nella pagina finale uscivano dal riquadro bianco.
+
 ## Il tasto (e il gesto) «indietro»
 
 Prima usciva dal check-in da qualunque passo e si perdeva tutto. Ora ogni passo è una voce della cronologia del browser (stesso indirizzo,
@@ -56,5 +67,5 @@ Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). 
 
 ## Prove
 
-`tests/browser/gesti.browser.cjs` (Chromium): undici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+`tests/browser/gesti.browser.cjs` (Chromium): tredici prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
 Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

@@ -18,6 +18,13 @@
 
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="checkin.css">
+  <!-- Chi ha già scelto l'inglese o il tedesco (o arriva con un link che lo dice) non vede per un attimo la pagina in italiano: il testo compare
+       già tradotto (i18n.js), e comunque dopo 3 secondi (checkin.css) -->
+  <script>
+    try {
+      if (/^(en|de)$/.test((/[?&#]lang=(it|en|de)\b/.exec(location.search + location.hash) || [0, localStorage.getItem('columbera_lingua')])[1])) document.documentElement.classList.add('da-tradurre');
+    } catch (e) { /* memoria del browser bloccata: vale l'italiano */ }
+  </script>
 
   <!-- Niente preconnect verso Stripe: Stripe.js si carica solo quando l'ospite preme «Continua al pagamento» e il browser non deve
        collegarsi a server di terzi prima che l'ospite scelga di pagare. -->
@@ -27,7 +34,7 @@
     <div class="header">
       <div class="header-bar">
         <div class="header-brand">
-          <img src="img/brand/logo.png" alt="La Columbera · Abitazione in villa storica">
+          <img src="img/brand/logo.png" width="640" height="384" alt="La Columbera · Abitazione in villa storica">
         </div>
         <div class="language-selector" id="language-selector" role="group" aria-label="Lingua / Language / Sprache"></div>
       </div>
@@ -50,7 +57,7 @@
       <form id="checkin-form">
 
         <!-- Step 0: Verifica numero prenotazione -->
-        <div class="step active" id="step-0">
+        <div class="step active subito" id="step-0">
           <div class="step-header">
             <div class="verification-icon">🔐</div>
             <h2 class="step-title" data-i18n="step0.title">Verifica prenotazione</h2>

@@ -1,19 +1,37 @@
 /* Check-in · caratteri serviti dal sito stesso (nessuna richiesta a Google Fonts, quindi nessun indirizzo IP inviato a Google).
-   Fraunces (titoli), Manrope (testo) e Pinyon Script (le parole in corsivo calligrafico, come sul sito di La Columbera): SIL Open Font License 1.1, licenze in fonts/. */
+   Fraunces (titoli), Manrope (testo) e Pinyon Script (le parole in corsivo calligrafico, come sul sito di La Columbera): SIL Open Font License 1.1, licenze in fonts/.
+   Stessi file e stessi ripieghi di La Columbera (css/fonts.css): Fraunces divisa per peso, 400 (titoli) e 500-700 (codice della cassetta), con le stesse
+   forme del file completo; il browser scarica solo i pesi che la pagina usa. Pinyon Script senza le istruzioni per i vecchi schermi (hinting). */
 @font-face {
   font-family: 'Fraunces';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(fonts/fraunces-latin-ext-full-normal.woff2) format('woff2');
+  font-weight: 400;
+  src: url(fonts/fraunces-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500 700;
+  src: url(fonts/fraunces-latin-ext-500-700-normal.woff2) format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
   font-family: 'Fraunces';
   font-style: italic;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(fonts/fraunces-latin-ext-full-italic.woff2) format('woff2');
+  font-weight: 400;
+  src: url(fonts/fraunces-latin-ext-400-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 500 700;
+  src: url(fonts/fraunces-latin-ext-500-700-italic.woff2) format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
@@ -25,19 +43,43 @@
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/pinyon-script-latin-ext-400.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
   font-family: 'Fraunces';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(fonts/fraunces-latin-full-normal.woff2) format('woff2');
+  font-weight: 400;
+  src: url(fonts/fraunces-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500 700;
+  src: url(fonts/fraunces-latin-500-700-normal.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
   font-family: 'Fraunces';
   font-style: italic;
   font-display: swap;
-  font-weight: 100 900;
-  src: url(fonts/fraunces-latin-full-italic.woff2) format('woff2');
+  font-weight: 400;
+  src: url(fonts/fraunces-latin-400-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 500 700;
+  src: url(fonts/fraunces-latin-500-700-italic.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
@@ -53,14 +95,21 @@
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(fonts/pinyon-script-latin-ext-400-normal.woff2) format('woff2');
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Pinyon Script';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url(fonts/pinyon-script-latin-400-normal.woff2) format('woff2');
+  src: url(fonts/pinyon-script-latin-400.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
+
+/* Ripieghi: finché i caratteri del sito non sono arrivati si usano quelli del telefono o del computer, portati alle stesse larghezze e altezze:
+   le righe vanno a capo negli stessi punti e la pagina non salta quando arrivano quelli veri. Solo per i segni che i caratteri del sito hanno
+   (unicode-range): frecce, spunte e stelline restano quelle del telefono, come sono sempre state. */
+@font-face { font-family: 'Manrope ripiego'; font-style: normal; font-weight: 400; src: local('Arial'), local('Roboto'), local('Liberation Sans'); size-adjust: 102.5%; ascent-override: 104.0%; descent-override: 29.3%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Manrope ripiego'; font-style: normal; font-weight: 600 800; src: local('Arial Bold'), local('Roboto Bold'), local('Liberation Sans Bold'); size-adjust: 100%; ascent-override: 106.6%; descent-override: 30.0%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego'; font-style: normal; font-weight: 400; src: local('Georgia'); size-adjust: 103.5%; ascent-override: 94.5%; descent-override: 24.6%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego'; font-style: italic; font-weight: 400; src: local('Georgia Italic'); size-adjust: 96.5%; ascent-override: 101.3%; descent-override: 26.4%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego 2'; font-style: normal; font-weight: 400; src: local('Noto Serif'); size-adjust: 96%; ascent-override: 101.9%; descent-override: 26.6%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego 2'; font-style: italic; font-weight: 400; src: local('Noto Serif Italic'); size-adjust: 93.5%; ascent-override: 104.6%; descent-override: 27.3%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego 3'; font-style: normal; font-weight: 400; src: local('Times New Roman'), local('Liberation Serif'); size-adjust: 113.5%; ascent-override: 86.2%; descent-override: 22.5%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Fraunces ripiego 3'; font-style: italic; font-weight: 400; src: local('Times New Roman Italic'), local('Liberation Serif Italic'); size-adjust: 106.5%; ascent-override: 91.8%; descent-override: 23.9%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Pinyon ripiego'; font-style: normal; font-weight: 400; src: local('Georgia Italic'); size-adjust: 77.5%; ascent-override: 111.4%; descent-override: 49.6%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Pinyon ripiego 2'; font-style: normal; font-weight: 400; src: local('Noto Serif Italic'); size-adjust: 75%; ascent-override: 115.1%; descent-override: 51.2%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Pinyon ripiego 3'; font-style: normal; font-weight: 400; src: local('Times New Roman Italic'), local('Liberation Serif Italic'); size-adjust: 85.5%; ascent-override: 101.0%; descent-override: 44.9%; line-gap-override: 0%; unicode-range: U+0000-02CC,U+02CE-02D7,U+02DA,U+02DC-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2000-206F,U+20A0-20C0,U+2113,U+2122,U+2191,U+2193,U+2212,U+2215,U+2C60-2C7F,U+A720-A7FF,U+FEFF,U+FFFD; }

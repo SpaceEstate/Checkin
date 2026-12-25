@@ -98,6 +98,6 @@ test('selettore della lingua: bandiere disegnate (non emoji, che su Windows dive
   assert.match(read('public/i18n.js'), /btn\.setAttribute\('aria-pressed'/, 'il tasto della lingua scelta risulta premuto');
   for (const [f, css] of [['checkin.css', read('public/checkin.css')], ['successo-pagamento.html', read('public/successo-pagamento.html')]]) {
     assert.ok(/\.lang-flag\s*\{[^}]*min-height:\s*42px/.test(css), f + ': tasti alti almeno 42px');
-    assert.ok(/@media \(max-width: 400px\)\s*\{[^}]*\.lang-flag[^}]*\}\s*\.lang-nome \{ display: none; \}\s*\.lang-codice \{ display: inline; \}/.test(css.replace(/\s+/g, ' ')), f + ': sigla al posto del nome solo sui telefoni stretti');
+    assert.ok(/@media \(max-width: 460px\)\s*\{[^}]*\.lang-flag[^}]*\}\s*\.lang-nome \{ display: none; \}\s*\.lang-codice \{ display: inline; \}/.test(css.replace(/\s+/g, ' ')), f + ': sigla al posto del nome solo sui telefoni stretti');
   }
 });

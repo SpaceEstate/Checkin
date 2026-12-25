@@ -11,6 +11,13 @@
     <link rel="icon" href="favicon-16.png" type="image/png" sizes="16x16">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="fonts.css">
+    <!-- Chi ha già scelto l'inglese o il tedesco (o arriva con un link che lo dice) non vede per un attimo la pagina in italiano: il testo compare
+         già tradotto (i18n.js), e comunque dopo 3 secondi (qui sotto) -->
+    <script>
+      try {
+        if (/^(en|de)$/.test((/[?&#]lang=(it|en|de)\b/.exec(location.search + location.hash) || [0, localStorage.getItem('columbera_lingua')])[1])) document.documentElement.classList.add('da-tradurre');
+      } catch (e) { /* memoria del browser bloccata: vale l'italiano */ }
+    </script>
     <script src="i18n.js"></script>
     <style>
         * {
@@ -20,7 +27,7 @@
         }
 
         body {
-            font-family: 'Manrope', sans-serif;
+            font-family: 'Manrope', 'Manrope ripiego', sans-serif;
             background: linear-gradient(135deg, #f1e9d9 0%, #dccfb6 100%);
             min-height: 100vh;
             min-height: 100dvh;
@@ -41,10 +48,15 @@
             text-align: center;
         }
 
+        /* chi ha scelto un'altra lingua: il testo aspetta la traduzione (vedi in testa alla pagina) */
+        html.da-tradurre .success-container > * { visibility: hidden; animation: testo-visibile 0s 3s forwards; }
+        @keyframes testo-visibile { to { visibility: visible; } }
+
         .language-selector {
             display: flex;
             justify-content: center;
             gap: 8px;
+            min-height: 42px; /* il posto delle bandiere, che le mette i18n.js: la pagina non scende quando arrivano */
             margin-bottom: 20px;
         }
 
@@ -67,7 +79,7 @@
         }
         .lang-bandiera { display: block; width: 24px; height: 16px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(30, 25, 23, .14); }
         .lang-codice { display: none; }
-        @media (max-width: 400px) {
+        @media (max-width: 460px) {
             .lang-flag { padding: 7px 13px 7px 10px; }
             .lang-nome { display: none; }
             .lang-codice { display: inline; }
@@ -92,7 +104,7 @@
 
         .success-title {
             color: #7a2e39;
-            font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+            font-family: 'Fraunces', 'Fraunces ripiego', 'Fraunces ripiego 2', 'Fraunces ripiego 3', Georgia, serif;
             font-size: 2.1rem;
             font-weight: 500;
             margin-bottom: 10px;
@@ -343,7 +355,7 @@
         .success-header::before {
             content: "Grazie";
             display: block;
-            font-family: 'Pinyon Script', 'Great Vibes', cursive;
+            font-family: 'Pinyon Script', 'Pinyon ripiego', 'Pinyon ripiego 2', 'Pinyon ripiego 3', cursive;
             font-size: clamp(1.9rem, 4vw, 2.4rem);
             line-height: 1;
             color: #7a2e39;
@@ -365,7 +377,7 @@
         .success-subtitle { color: #6c5f55; font-size: 1.02rem; }
         .info-card { background: #faf5ec; border: 1px solid #dccfb6; border-left: 1px solid #dccfb6; border-radius: 16px; }
         .info-card h2 {
-            font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+            font-family: 'Fraunces', 'Fraunces ripiego', 'Fraunces ripiego 2', 'Fraunces ripiego 3', Georgia, serif;
             font-style: italic;
             font-weight: 400;
             font-size: 1.35rem;
@@ -382,14 +394,14 @@
             box-shadow: 0 0 0 4px rgba(122, 46, 57, .05);
         }
         .code-title {
-            font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+            font-family: 'Fraunces', 'Fraunces ripiego', 'Fraunces ripiego 2', 'Fraunces ripiego 3', Georgia, serif;
             font-style: italic;
             font-weight: 400;
             font-size: 1.45rem;
             color: #1e1917;
         }
         .code-box, .code-number {
-            font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+            font-family: 'Fraunces', 'Fraunces ripiego', 'Fraunces ripiego 2', 'Fraunces ripiego 3', Georgia, serif;
             font-weight: 500;
             color: #7a2e39;
             background: linear-gradient(135deg, #faf5ec 0%, #f1e9d9 100%);
@@ -407,7 +419,7 @@
         .code-desc, .code-note { color: #6c5f55; opacity: 1; }
         .error { color: #a33; background: rgba(170, 51, 51, .07); border-color: rgba(170, 51, 51, .22); }
         .btn {
-            font-family: 'Manrope', 'Helvetica Neue', system-ui, sans-serif;
+            font-family: 'Manrope', 'Manrope ripiego', 'Helvetica Neue', system-ui, sans-serif;
             font-weight: 600;
             letter-spacing: .02em;
             border-radius: 999px;
@@ -426,7 +438,7 @@
     <div class="success-container">
         <div class="language-selector" id="language-selector" role="group" aria-label="Lingua / Language / Sprache"></div>
         <div class="success-header">
-            <img src="img/brand/logo.png" alt="La Columbera" class="success-logo">
+            <img src="img/brand/logo.png" width="640" height="384" alt="La Columbera" class="success-logo">
             <div class="success-icon">✅</div>
             <h1 class="success-title" data-i18n="successPage.mainTitle">Pagamento completato!</h1>
             <p class="success-subtitle" data-i18n="successPage.subtitle">Grazie per aver completato il check-in e il pagamento della tassa di soggiorno.</p>
