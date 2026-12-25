@@ -124,6 +124,9 @@ test('vecchi link spaceestate.github.io/Checkin/…: arrivano su Vercel con pren
       assert.equal(await x.page.getAttribute('html', 'lang'), 'de', link);
       assert.equal(await x.page.inputValue('#numero-ospiti'), '3', link + ': dati della prenotazione');
       assert.equal(x.rete.filter(r => /k=PROVA1/.test(r.url)).length, 0, 'il numero dopo «#» non arriva a nessun server');
+      // «indietro»: prima il passo della verifica (dal 25/12/2026 ogni passo ha la sua voce), poi si esce; mai sulla pagina di rimando
+      await x.page.goBack();
+      assert.deepEqual([await x.page.evaluate(() => document.querySelector('.step.active').id), await x.page.inputValue('#numero-prenotazione')], ['step-0', 'PROVA1'], link);
       await x.page.goBack();
       assert.equal(x.page.url(), 'about:blank', link + ': il tasto «indietro» non riporta sulla pagina di rimando');
     } finally { await x.chiudi(); }

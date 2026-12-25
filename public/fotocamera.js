@@ -38,29 +38,25 @@
   // chiude solo la fotocamera. Chiusa con la ✕ o per un errore, la voce si toglie da qui. Dopo uno scatto la voce resta alla fotocamera
   // che si apre subito dopo (il retro dopo il fronte) e si toglie se non se ne apre un'altra: così ogni voce nasce dal tocco su
   // «Fotografa» (Chrome può saltare con «indietro» le pagine che aggiungono voci senza un tocco). Vale anche per lo scorrimento
-  // indietro di Safari sull'iPhone.
-  // Tornando alla voce del check-in il browser rimetterebbe lo scorrimento che la pagina aveva all'apertura della fotocamera: dopo
-  // l'ultimo scatto, se l'ospite l'ha già fatta scorrere, la pagina salterebbe. Finché c'è la voce della fotocamera lo scorrimento non si
-  // rimette (scrollRestoration «manual»); tornati al check-in si rimette il modo di prima.
+  // indietro di Safari sull'iPhone. Tornando alla voce del check-in la pagina resta dove l'ospite l'ha fatta scorrere: checkin.js tiene
+  // history.scrollRestoration su «manual».
   let voceStoria = false;                 // la voce attuale della cronologia è quella della fotocamera
-  let modoScorrimento = null;             // history.scrollRestoration del check-in prima della voce
   window.addEventListener('popstate', () => {
     voceStoria = !!(history.state && history.state.fotocameraDocumento);
-    if (!voceStoria && modoScorrimento) setTimeout(rimettiModo, 0);        // dopo che il browser ha deciso lo scorrimento
     const stato = aperta;
     if (!voceStoria && stato) { chiudi({ cronologia: false }); if (stato.o.onChiusa) stato.o.onChiusa(); }
   });
   function aggiungiVoce() {
     try {
-      if ('scrollRestoration' in history && !modoScorrimento) { modoScorrimento = history.scrollRestoration; history.scrollRestoration = 'manual'; }
-      history.pushState({ fotocameraDocumento: true }, '');      // la voce nuova ha il modo della voce del check-in
+      history.pushState({ fotocameraDocumento: true, voce: (history.state && history.state.voce) || 0 }, '');      // «voce»: quella del passo che sta sotto (checkin.js, segnaVoce)
       voceStoria = true;
-    } catch (e) { rimettiModo(); }
+    } catch (e) { /* senza cronologia: la fotocamera funziona lo stesso */ }
   }
-  function rimettiModo() {
-    if (voceStoria || !modoScorrimento) return;
-    try { history.scrollRestoration = modoScorrimento; } catch (e) { /* resta com'è */ }
-    modoScorrimento = null;
+  // Il check-in cambia passo mentre la voce della fotocamera è ancora in cima (nel secondo dopo l'ultimo scatto): la prende lui.
+  function cediVoce() {
+    const cera = voceStoria;
+    voceStoria = false;
+    return cera;
   }
   function togliVoce() {
     if (!voceStoria) return;
@@ -308,6 +304,6 @@
   }
 
   // _zoom, _mappa e _nitidezza: funzioni pure, esposte per le prove (tests/scansione.test.mjs)
-  window.FotocameraDocumento = { disponibile, apri, chiudi, inFile, aperta: () => !!aperta, RAPPORTO, _zoom: valoreZoom, _mappa: mappaRegione, _nitidezza: nitidezza };
+  window.FotocameraDocumento = { disponibile, apri, chiudi, inFile, cediVoce, aperta: () => !!aperta, RAPPORTO, _zoom: valoreZoom, _mappa: mappaRegione, _nitidezza: nitidezza };
   window.addEventListener('pagehide', () => chiudi({ cronologia: false }));
 })();

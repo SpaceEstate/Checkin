@@ -66,6 +66,9 @@ body {
   padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
 
+/* con i dati degli ospiti scritti (checkin.js, proteggiDatiScritti): tirando giù la pagina non la si ricarica */
+html.dati-scritti, html.dati-scritti body { overscroll-behavior-y: contain; }
+
 .container {
   max-width: 900px;
   margin: 0 auto;

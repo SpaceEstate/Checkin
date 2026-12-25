@@ -213,7 +213,79 @@ function mostraStepCorrente() {
     if (scansioneMancante && currentStep >= 2 && currentStep !== 99) avviaScansione(currentStep - 1);
   }
   if (currentStep !== 99) fermaPreparazione();
+  if (stepGenerated) proteggiDatiScritti();
+  segnaVoce();
   aggiornaProgressBar();
+}
+
+// === «INDIETRO» DEL TELEFONO E DEL BROWSER ===
+// Una voce della cronologia per ogni passo (stesso indirizzo, nessun dato dell'ospite): il tasto o il gesto «indietro» torna al passo di prima,
+// con tutto quello che c'è scritto. Prima faceva uscire dal check-in e si perdeva tutto. Dal primo passo si esce, come sempre. Il riquadro
+// del pagamento ha la sua voce, come la fotocamera (fotocamera.js).
+const PASSO_PAGAMENTO = 100;
+const passiDelleVoci = [0];      // il passo di ogni voce di questa visita: la prima è la verifica della prenotazione
+let voce = 0;                    // la voce in cui siamo
+let viaggio = 0;                 // spostamento chiesto da segnaVoce: fino a questo momento si aspetta il suo arrivo
+try { history.scrollRestoration = 'manual'; } catch (e) { /* browser vecchio */ }      // dove si vede il passo lo decide mostraStepCorrente
+
+// Porta la cronologia a quello che si vede: un passo più avanti è una voce in più, uno già aperto è un ritorno alla sua voce.
+function segnaVoce() {
+  const passo = pagamentoNellaPagina ? PASSO_PAGAMENTO : currentStep;
+  if (passo === passiDelleVoci[voce]) return;
+  const giaAperto = voce ? passiDelleVoci.lastIndexOf(passo, voce - 1) : -1;
+  const conFotocamera = window.FotocameraDocumento && window.FotocameraDocumento.cediVoce() ? 1 : 0;      // dopo l'ultimo scatto la sua voce resta un secondo
+  if (giaAperto >= 0) { vaiAllaVoce(giaAperto, conFotocamera); return; }
+  const nuova = passo > passiDelleVoci[voce];
+  if (nuova) voce++;
+  passiDelleVoci.length = voce;
+  passiDelleVoci.push(passo);
+  try { history[nuova && !conFotocamera ? 'pushState' : 'replaceState']({ passo, voce }, ''); } catch (e) { /* senza cronologia: il modulo funziona lo stesso */ }
+}
+function vaiAllaVoce(n, inPiu = 0) {
+  const quante = n - voce - inPiu;
+  voce = n;
+  viaggio = performance.now() + 1000;
+  history.go(quante);
+}
+
+window.addEventListener('popstate', () => {
+  const stato = history.state || {};
+  if (stato.fotocameraDocumento) return;
+  const arrivo = stato.voce || 0;
+  if (performance.now() < viaggio) { if (arrivo === voce) viaggio = 0; return; }
+  if (arrivo === voce) return;                       // si è chiusa la fotocamera
+  const partenza = voce, passo = passiDelleVoci[arrivo];
+  voce = arrivo;
+  if (arrivo > partenza) {
+    // «avanti» del browser: come il pulsante «Avanti», con gli stessi controlli. Se non si può, si torna alla voce di prima (segnaVoce)
+    if (passo < PASSO_PAGAMENTO) { if (currentStep === 0) { currentStep = 1; mostraStepCorrente(); } else prossimoStep(); }
+    segnaVoce();
+    return;
+  }
+  // una domanda aperta: «indietro» chiude la domanda; mentre la banca risponde non si torna indietro
+  const domanda = document.querySelector('.confirm-overlay .btn-secondary');
+  if (domanda) domanda.click();
+  if (domanda || (pagamentoNellaPagina && pagamentoNellaPagina.inCorso)) { vaiAllaVoce(partenza); return; }
+  const altro = passo !== currentStep;
+  currentStep = passo;
+  if (pagamentoNellaPagina) chiudiPagamentoNellaPagina();
+  if (altro) mostraStepCorrente();
+});
+
+// Pagina ricaricata a metà: il modulo riparte dal primo passo, e con lui la cronologia (le voci dei passi di prima non servono più).
+if (history.state && (history.state.voce || history.state.fotocameraDocumento)) history.go(-(history.state.voce || 0) - (history.state.fotocameraDocumento ? 1 : 0));
+
+// Con i dati degli ospiti scritti: il browser chiede conferma prima di uscire o ricaricare (l'iPhone non lo fa), e tirando giù la pagina
+// non la si ricarica (checkin.css, «dati-scritti»). Andando a pagare non si chiede nulla.
+const datiScritti = () => Array.from(document.querySelectorAll('#checkin-form [name^="ospite"]')).some(c => (c.type === 'file' ? c.files.length > 0 : !!c.value.trim()));
+function primaDiUscire(e) {
+  if (preparazione || (pagamentoNellaPagina && pagamentoNellaPagina.inCorso) || !datiScritti()) return;
+  e.preventDefault();
+  e.returnValue = '';
+}
+function proteggiDatiScritti() {      // dal primo passo degli ospiti in poi
+  document.documentElement.classList.add('dati-scritti');
+  window.addEventListener('beforeunload', primaDiUscire);
 }
 
 // Passi totali: verifica (1) + info generali (1) + un passo per ospite + riepilogo (1).
@@ -2294,7 +2366,9 @@ async function creaLinkPagamentoConSessionId(datiPrenotazione, tempSessionId) {
         if (pagamentoNellaPagina === riquadro) vaiSuStripe(j2.checkoutUrl);
       };
       preparazione = null;
-      await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+      const aperto = mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+      segnaVoce();
+      await aperto;
       return;
     }
     if (!result.checkoutUrl) {
@@ -2354,6 +2428,7 @@ function chiudiPagamentoNellaPagina(messaggio) {
   const privacy = document.getElementById('privacy-presa-visione'); if (privacy) privacy.disabled = false;
   const payButton = document.querySelector('.btn-payment');
   if (payButton) { payButton.disabled = !(privacy && privacy.checked); payButton.innerHTML = t('payment.payButton', { amount: calcolaTotale().toFixed(2) }); }
+  segnaVoce();
   if (messaggio) showNotification(messaggio, 'info');
 }
 

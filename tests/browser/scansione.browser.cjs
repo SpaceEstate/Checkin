@@ -837,7 +837,9 @@ test('responsabile: il riquadro del documento è in cima al passo; sul telefono 
 
 // 07/11/2026, prova su Android (profili dei telefoni di Playwright): il tasto «indietro» con la fotocamera aperta faceva uscire dal
 // check-in e i dati scritti si perdevano. Ora chiude solo la fotocamera; la voce aggiunta alla cronologia nasce dal tocco su «Fotografa»,
-// resta alla fotocamera del retro aperta dopo lo scatto del fronte e si toglie quando non ne segue un'altra.
+// resta alla fotocamera del retro aperta dopo lo scatto del fronte e si toglie quando non ne segue un'altra. Dal 25/12/2026 anche ogni passo
+// ha la sua voce (checkin.js, segnaVoce): quella di «Ospite 1» è VOCE, e un altro «indietro» torna al passo di prima invece di uscire.
+const VOCE = { passo: 2, voce: 2 };
 test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fotocamera, dati e foto restano; dopo la ✕ e dopo l\'ultimo scatto la cronologia è quella di prima', async () => {
   const registra = () => {                   // voci aggiunte alla cronologia e stream della fotocamera (per vedere che si spengono)
     window.__voci = 0; window.__flussi = [];
@@ -856,9 +858,9 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     classe: document.documentElement.classList.contains('fotocamera-aperta'),
     cognome: (document.querySelector('[name="ospite1_cognome"]') || {}).value || null, stato: history.state, scorrimento: history.scrollRestoration,
     spenta: (window.__flussi || []).every(s => s.getTracks().every(t => t.readyState === 'ended')) }));
-  const comePrima = { checkin: true, fotocamera: false, classe: false, cognome: 'SCRITTO A MANO', stato: null, scorrimento: 'auto', spenta: true };
+  const comePrima = { checkin: true, fotocamera: false, classe: false, cognome: 'SCRITTO A MANO', stato: VOCE, scorrimento: 'manual', spenta: true };
   const tornato = async quando => {          // di nuovo sulla voce del check-in, fotocamera chiusa
-    try { await page.waitForFunction(() => !document.querySelector('.fotocamera') && history.state === null && history.scrollRestoration === 'auto', null, { timeout: 10000 }); }
+    try { await page.waitForFunction(() => !document.querySelector('.fotocamera') && history.state && history.state.voce === 2 && !history.state.fotocameraDocumento, null, { timeout: 10000 }); }
     catch (e) { assert.fail(quando + ': ' + JSON.stringify(await situazione().catch(err => err.message))); }
   };
   const indietro = async quando => {         // «indietro» del telefono; stessa pagina, quindi niente caricamento da attendere
@@ -874,7 +876,7 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     // 1) «indietro» con la fotocamera aperta: si chiude (e si spegne) solo la fotocamera, il check-in resta con i dati scritti
     await page.tap('#upload-side-1-fronte .camera-btn');
     await fotocameraPronta();
-    assert.deepEqual(await page.evaluate(() => history.state), { fotocameraDocumento: true });
+    assert.deepEqual(await page.evaluate(() => history.state), { fotocameraDocumento: true, voce: 2 });
     await indietro('«indietro» con la fotocamera aperta');
     assert.deepEqual(await situazione(), comePrima, '«indietro» con la fotocamera aperta');
     // 2) chiusa con la ✕: la voce aggiunta si toglie da sola
@@ -890,7 +892,7 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     await page.tap('.fotocamera-scatta');
     await fotoNelCampo('fronte');
     await fotocameraPronta();
-    assert.deepEqual(await page.evaluate(() => history.state), { fotocameraDocumento: true }, 'fotocamera del retro: la voce aperta dal tocco su «Fotografa»');
+    assert.deepEqual(await page.evaluate(() => history.state), { fotocameraDocumento: true, voce: 2 }, 'fotocamera del retro: la voce aperta dal tocco su «Fotografa»');
     assert.equal(await page.evaluate(() => window.__voci), vociPrima + 1, 'una sola voce per fronte e retro: nessuna aggiunta senza un tocco');
     await indietro('«indietro» con la fotocamera del retro aperta');
     assert.deepEqual(await situazione(), comePrima, '«indietro» con la fotocamera del retro aperta');
@@ -908,7 +910,9 @@ test('telefono Android: «indietro» con la fotocamera aperta chiude solo la fot
     assert.equal(await page.evaluate(() => Math.round(scrollY)), scorsa.dopo, 'la pagina resta dove l\'ha portata l\'ospite');
     assert.equal(await page.evaluate(() => history.length), voci + 1, 'nessuna voce che si accumula (resta solo quella «avanti»)');
     await attendiFine(page, 1, [1, 2]);      // le immagini della fotocamera finta non sono documenti: la lettura finisce lo stesso
-    // 5) un altro «indietro» lascia il check-in, come sempre
+    // 5) gli altri «indietro» tornano ai passi di prima, uno alla volta; dal primo si lascia il check-in, come sempre
+    for (const passo of ['step-1', 'step-0']) { await page.goBack({ timeout: 10000 }); assert.equal(await page.evaluate(() => document.querySelector('.step.active').id), passo); }
+    assert.equal(await page.inputValue('[name="ospite1_cognome"]'), 'SCRITTO A MANO');
     await page.goBack({ timeout: 10000 });
     assert.match(page.url(), /\/apple-touch-icon\.png$/);
     assert.deepEqual(x.errori, []);

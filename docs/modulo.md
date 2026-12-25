@@ -1,0 +1,44 @@
+# Il modulo passo per passo: «indietro», attese, rete assente
+
+Dal 25/12/2026. Regola: chi compila non perde quello che ha scritto e di pagamento ne parte uno solo, qualunque cosa tocchi. Sul telefono
+dell'ospite non si salva nessun dato: ciò che ha scritto vive nella pagina aperta.
+
+## Il tasto (e il gesto) «indietro»
+
+Prima usciva dal check-in da qualunque passo e si perdeva tutto. Ora ogni passo è una voce della cronologia del browser (stesso indirizzo,
+nessun dato): `segnaVoce` in `checkin.js`, chiamata da `mostraStepCorrente`.
+
+- «Indietro» del telefono, gesto dell'iPhone, freccia del browser e pulsante «Indietro» della pagina fanno la stessa cosa: un passo indietro,
+  con tutto quello che c'è scritto. Dal primo passo si esce, come sempre.
+- «Avanti» del browser equivale al pulsante «Avanti»: stessi controlli; se manca un dato si resta dove si è.
+- Con la fotocamera, una domanda o il riquadro del pagamento aperti, «indietro» chiude solo quelli. Mentre la banca risponde non fa nulla.
+- Pagina ricaricata a metà: il modulo riparte dal primo passo e «indietro» esce al primo tocco.
+- Dopo un pagamento riuscito, «indietro» dalla pagina finale apre un modulo vuoto: lo stesso check-in non si paga due volte.
+- Tornando dalla pagina di Stripe con «indietro» il riepilogo è di nuovo pronto, con i dati, se il browser ha tenuto la pagina in memoria.
+
+## Uscire o ricaricare per sbaglio
+
+Se c'è almeno un dato di un ospite scritto, il browser chiede conferma prima di ricaricare, chiudere o cambiare pagina (`primaDiUscire`), e
+tirando giù la pagina non la si ricarica (`html.dati-scritti` in `checkin.css`). Andando a pagare non si chiede nulla. **L'iPhone non mostra
+questa domanda** (limite di Safari): lì protegge solo il gesto «indietro», che torna di un passo.
+
+## Attese e rete assente
+
+| Che cosa | Al massimo | Poi |
+|---|---|---|
+| Verifica della prenotazione (`ATTESA_VERIFICA`) | 20 secondi | messaggio, il numero resta scritto, si riprova o si compila a mano |
+| Salvataggio dei dati prima del pagamento | 45 secondi | messaggio, si riprova |
+| Creazione del pagamento (`ATTESA_PAGAMENTO`) | 30 secondi | messaggio, si riprova |
+
+Senza rete il messaggio lo dice («Connessione assente…», nelle tre lingue). Prima verifica e pagamento aspettavano per sempre.
+
+- **Una richiesta alla volta.** Invio premuto più volte fa una sola ricerca. Chi durante la ricerca sceglie «Non ho il numero» non viene più
+  riportato indietro da una risposta tardiva.
+- **Una preparazione alla volta** (`preparazione`), dal tocco su «Continua al pagamento» ai campi della carta. Prima, togliendo e rimettendo la
+  spunta dell'informativa o cambiando lingua, il pulsante si riattivava e partivano due salvataggi e due pagamenti. Tornando ai dati la
+  preparazione si ferma: prima il pagamento si apriva lo stesso, con i dati vecchi, in un passo che non si vedeva più.
+
+## Prove
+
+`tests/browser/gesti.browser.cjs` (Chromium): otto prove, ognuna fallisce con il codice di prima. Il ritorno dalla memoria del browser usa il
+Chromium intero, perché quello ridotto di Playwright non tiene le pagine in memoria. **Non provato su un iPhone vero.**

@@ -122,7 +122,9 @@ const MODIFICHE_DICHIARATE = {
         if (pagamentoNellaPagina === riquadro) vaiSuStripe(j2.checkoutUrl);
       };
       preparazione = null;
-      await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+      const aperto = mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
+      segnaVoce();
+      await aperto;
 `, `        const r2 = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(Object.assign({}, datiConMetadata, { ui: undefined })) });
         const j2 = r2.ok ? await r2.json() : null;
         if (!j2 || !j2.checkoutUrl) throw new Error('pagina Stripe non disponibile');
@@ -130,7 +132,7 @@ const MODIFICHE_DICHIARATE = {
       };
       await mostraPagamentoNellaPagina(result, tempSessionId, paginaStripe);
 `,
-      '25/12/2026: vedi sopra; chi ha chiuso il riquadro del pagamento non finisce sulla pagina di Stripe'],
+      '25/12/2026: vedi sopra; il riquadro del pagamento ha la sua voce nella cronologia («indietro» lo chiude); chi l\'ha chiuso non finisce sulla pagina di Stripe'],
     [`    vaiSuStripe(result.checkoutUrl);
 `, `    window.location.href = result.checkoutUrl;
 `,
