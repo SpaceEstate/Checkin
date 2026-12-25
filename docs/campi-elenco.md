@@ -56,8 +56,8 @@ quella, altrimenti si sceglie dall'elenco. La scansione porta il comune letto al
 dall'OCR, nella provincia letta); se non è nell'elenco non lo compila. La verifica sulla tabella ufficiale di Alloggiati prima del
 pagamento (`verifica-dati-alloggiati`) resta com'era.
 
-L'elenco è `elenchi/comuni.js` (circa 240 KB, 80 KB compresso): si scarica dallo stesso sito quando serve (Stato di nascita Italia, o al
-primo tocco sul comune). Se non si scarica (rete), il comune torna un testo libero come prima: il check-in non si blocca.
+L'elenco è `elenchi/comuni.js` (circa 240 KB, 80 KB compresso): si scarica dallo stesso sito appena la pagina è aperta e il telefono è libero
+(`preparaFile` in `checkin.js`); se non era arrivato si riprova quando serve (Stato di nascita Italia, o al primo tocco sul comune). Se non si scarica (rete), il comune torna un testo libero come prima: il check-in non si blocca.
 
 - **Fonte:** archivio dei comuni del pacchetto npm `codice-fiscale-it` 1.0.1, licenza MIT (`elenchi/LICENZA-codice-fiscale-it.txt`).
 - **Aggiornare:** `npm pack codice-fiscale-it@<versione>`, estrarre, `node public/elenchi/genera-comuni.cjs package/dist/data/comuni.json`; poi

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { DOC, IPHONE, STRIPE_FINTO, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
+const { DOC, IPHONE, STRIPE_FINTO, browser, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, compila, soggiornoAMano, avanti, verifica } = require('./aiuti.cjs');
 
 const ROOT = path.join(__dirname, '..', '..');
 const UFFICIALE = 'checkin-six-coral.vercel.app', VECCHIO = 'https://spaceestate.github.io/';
@@ -202,4 +202,69 @@ test('passo «Ospite 1»: il riquadro «Documento di identità» è in cima da s
       }
     } finally { await x.chiudi(); }
   }
+});
+
+// ---- Aggiornamenti del sito ----
+
+test('tre aggiornamenti di fila: chi apre vede una versione sola, mai mescolata; chi aveva la pagina aperta (anche ripresa dal background) continua con la sua e non perde nulla; alla seconda visita si scarica solo la pagina', async () => {
+  // Ogni versione segna tutti i suoi file: pagina, stili, script, testi, codice della scansione, elenco dei comuni
+  const versione = v => ({ scansione: 'attiva', trasforma: (f, testo) => ({
+    'index.html': () => testo.replace('</head>', '<meta name="versione" content="' + v + '"></head>'), 'successo-pagamento.html': () => testo.replace('</head>', '<meta name="versione" content="' + v + '"></head>'),
+    'checkin.css': () => testo + '\n:root{--versione:' + v + '}', 'fonts.css': () => testo + '\n:root{--caratteri:' + v + '}', 'checkin.js': () => testo + "\nwindow.__js = '" + v + "';", 'i18n.js': () => testo + "\nwindow.__testi = '" + v + "';",
+    'scansione/scansione-documento.js': () => testo + "\nwindow.__scansione = '" + v + "';", 'scansione/lettura-documento.js': () => testo + "\nwindow.__lettura = '" + v + "';",
+    'elenchi/comuni.js': () => testo.replace('`ABANO', '`AAA PROVA ' + v + ';TN\nABANO')
+  }[f] || (() => testo))() });
+  const quale = p => p.evaluate(() => ({ pagina: document.querySelector('meta[name="versione"]').content, stili: getComputedStyle(document.documentElement).getPropertyValue('--versione').trim(),
+    caratteri: getComputedStyle(document.documentElement).getPropertyValue('--caratteri').trim(), testi: window.__testi,
+    script: window.__js, scansione: window.__scansione, lettura: window.__lettura, comuni: (/PROVA (\w)/.exec(window.ElencoComuni ? (window.ElencoComuni.trova('AAA PROVA')[0] || {}).nome || '' : '') || [])[1] }));
+  const tutte = v => ({ pagina: v, stili: v, caratteri: v, testi: v, script: v, scansione: v, lettura: v, comuni: v });
+  const pronta = p => p.waitForFunction(() => window.__scansione && window.ElencoComuni.pronto(), null, { timeout: 15000 });
+
+  const { avvia } = require('./server-prova.cjs');
+  const srv = await avvia(versione('A')), contesto = await browser().newContext(Object.assign({}, IPHONE));      // nessuna regola di rete: con quelle Playwright spegne la cache
+  try {
+    const p = await contesto.newPage(), errori = [];
+    p.on('pageerror', e => errori.push(e.message));
+    await p.goto(srv.url); await pronta(p);
+    assert.deepEqual(await quale(p), tutte('A'));
+    // seconda visita, stessa versione: una richiesta sola (la pagina, che risponde «non è cambiata»)
+    srv.stato.file.length = 0;
+    const seconda = await contesto.newPage(); await seconda.goto(srv.url); await pronta(seconda);
+    assert.deepEqual(srv.stato.file, ['/index.html'], 'il resto viene dalla memoria del telefono');
+    await seconda.close();
+    // l'ospite scrive i dati del soggiorno… e intanto esce la versione B
+    await soggiornoAMano(p, { ospiti: 2 });
+    await srv.pubblica(versione('B'));
+    await avanti(p, 'step-1', 'step-2');
+    assert.equal(await p.isVisible('#scan-pannello-1 #upload-side-1-fronte'), true);
+    await compila(p, 1, { cognome: 'Aperta' });
+    // …mette il telefono in tasca (pagina congelata), esce la versione C, un altro ospite apre il sito
+    const cdp = await contesto.newCDPSession(p);
+    await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await srv.pubblica(versione('C'));
+    const altro = await contesto.newPage(); await altro.goto(srv.url); await pronta(altro);
+    assert.deepEqual(await quale(altro), tutte('C'), 'chi apre adesso: tutto della versione C');
+    await altro.close();
+    await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+    await p.bringToFront();
+    // riprende da dove era: stessa versione, dati e foto al loro posto, e il passo dopo funziona
+    assert.deepEqual(await quale(p), tutte('A'), 'la pagina aperta resta tutta della sua versione');
+    assert.deepEqual([await p.inputValue('[name="ospite1_cognome"]'), await p.evaluate(() => document.getElementById('ospite1_documento_fronte').files.length)], ['Aperta', 1]);
+    await avanti(p, 'step-2', 'step-3');
+    assert.equal(await p.isVisible('#scan-pannello-2 .scan-lati'), true, 'la scansione c\'è anche per il secondo ospite');
+    await compila(p, 2, { cognome: 'Aperta', nome: 'Anna', genere: 'F' });
+    // terzo aggiornamento, poi il pagamento: la pagina finale è tutta della versione nuova
+    await srv.pubblica(versione('D'));
+    await avanti(p, 'step-3', 'step-final');
+    await p.click('label[for="privacy-presa-visione"]');
+    await p.click('.btn-payment');
+    await p.waitForURL('**/successo-pagamento.html?**', { timeout: 20000 });
+    const fine = await quale(p);
+    assert.deepEqual([fine.pagina, fine.caratteri, fine.testi], ['D', 'D', 'D']);      // questa pagina ha gli stili al suo interno
+    const inviato = srv.stato.salvataggi[0].minimizzato.dati;
+    assert.deepEqual(inviato.ospiti.map(o => o.cognome + ' ' + o.nome), ['Aperta Mario', 'Aperta Anna'], 'nulla di perso');
+    assert.equal(inviato.documenti.length, 1);
+    assert.deepEqual(srv.stato.mancanti, [], 'nessuna richiesta di file che non ci sono più');
+    assert.deepEqual(errori, []);
+  } finally { await contesto.close(); await srv.chiudi(); }
 });

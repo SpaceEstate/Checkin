@@ -7,9 +7,10 @@ const { avvia, nomeApi } = require('./server-prova.cjs');
 const DOC = path.join(__dirname, 'documenti-sintetici');
 const IPHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
 const domani = () => new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
-let browser;
-const avviaBrowser = async opzioni => { browser = await chromium.launch(opzioni); };
-const chiudiBrowser = async () => { if (browser) await browser.close(); };
+let aperto = null;
+const browser = () => aperto;
+const avviaBrowser = async opzioni => { aperto = await chromium.launch(opzioni); };
+const chiudiBrowser = async () => { if (aperto) await aperto.close(); };
 
 // Apre una pagina del sito di prova. opzioni:
 //  pagina    indirizzo dopo la radice (per esempio 'successo-pagamento.html?session_id=…')
@@ -22,7 +23,7 @@ const chiudiBrowser = async () => { if (browser) await browser.close(); };
 //  indirizzo indirizzo intero da aprire al posto di radice + pagina (per esempio un vecchio link)
 async function apri(o = {}) {
   const srv = await avvia({ scansione: o.scansione || 'spenta' });
-  const context = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 900 } }, o.contesto || {}));
+  const context = await aperto.newContext(Object.assign({ viewport: { width: 1280, height: 900 } }, o.contesto || {}));
   if (o.lingua) await context.addInitScript(l => { try { localStorage.setItem('columbera_lingua', l); } catch (e) { /* memoria bloccata */ } }, o.lingua);
   if (o.initScript) await context.addInitScript(o.initScript);
   const page = await context.newPage();
@@ -93,4 +94,4 @@ const STRIPE_FINTO = `window.Stripe = function () { return { initCheckoutElement
   loadActions: function () { return Promise.resolve({ type: 'success', actions: { getSession: function () { return {}; }, updateEmail: function () { return Promise.resolve({ type: 'success' }); },
     confirm: function () { return Promise.resolve({ type: 'error', error: { message: 'prova' } }); } } }); } }; } }; };`;
 
-module.exports = { DOC, IPHONE, STRIPE_FINTO, domani, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, tocca, compila, soggiornoAMano, avanti, verifica };
+module.exports = { DOC, IPHONE, STRIPE_FINTO, domani, browser, avviaBrowser, chiudiBrowser, apri, notifica, passoAttivo, tocca, compila, soggiornoAMano, avanti, verifica };

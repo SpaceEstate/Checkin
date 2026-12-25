@@ -27,6 +27,16 @@ l'impronta lo scrive `build.mjs`.
 - **Pagine:** Vercel le fa ricontrollare a ogni apertura. Se non è cambiato nulla la risposta è vuota, altrimenti arriva la versione nuova, intera.
 - **`v/…`:** un anno, senza ricontrolli (regola in `vercel.json`).
 
+## Aggiornamenti mentre qualcuno sta compilando
+
+- **Chi apre il check-in dopo la pubblicazione** ha tutto della versione nuova.
+- **Chi ha già la pagina aperta** continua con la sua versione fino al pagamento, anche se mette il telefono in tasca e riprende dopo. Nulla si
+  ricarica da solo, quindi non perde ciò che ha scritto. Il codice della scansione e l'elenco dei comuni (circa 120 KB) si scaricano appena la
+  pagina è aperta e il telefono è libero (`preparaFile` in `checkin.js`): più avanti la pagina non chiede file della versione di prima, che
+  in rete non ci sono più. Al passo «Ospite 1», poi, sono già pronti.
+- **Librerie della lettura** (circa 4,5 MB): si scaricano solo alla prima foto. Hanno un'impronta loro, quindi un aggiornamento qualsiasi non le
+  sposta. Se cambiano proprio loro mentre qualcuno compila, quella foto non si legge: resta allegata e si scrive a mano.
+
 ## Indirizzi
 
 L'indirizzo ufficiale è `https://checkin-six-coral.vercel.app`, scritto in un posto solo (`api/_sito.js`). Le pagine chiamano il proprio server e dopo il
@@ -47,5 +57,6 @@ radice del progetto sono la stessa pagina di rimando: portano a `https://checkin
 ## Prove
 
 `tests/pubblicazione.test.mjs`: una sola fonte; copia completa; costruzione che si ferma togliendo, uno per volta, ogni file usato; impronte;
-regole di cache; codice alleggerito identico pezzo per pezzo secondo un analizzatore vero; pagine di rimando. Il server di prova
+regole di cache; codice alleggerito identico pezzo per pezzo secondo un analizzatore vero; pagine di rimando. `tests/browser/percorso.browser.cjs`: tre pubblicazioni di fila mentre un
+ospite compila e un altro apre il sito; nessuna versione mescolata, nessun dato perso, nessun file chiesto che non c'è più. Il server di prova
 (`tests/browser/server-prova.cjs`) serve la copia costruita con le regole di cache di `vercel.json`: le prove nel browser vedono ciò che vedono gli ospiti.

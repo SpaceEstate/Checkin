@@ -1009,8 +1009,8 @@ function bloccoUploadLato(ospiteNum, lato) {
 //  'prova'  → compare solo aprendo il check-in con «#scansione=prova» in fondo all'indirizzo (per provarla in produzione
 //             senza che gli ospiti la vedano).
 //  'attiva' → compare a tutti.
-// Spegnimento d'emergenza: rimettere 'spenta'. Il codice della scansione (scansione/) si scarica quando si apre il passo di un
-// ospite; le librerie dell'OCR (circa 4,5 MB) solo alla prima foto da leggere.
+// Spegnimento d'emergenza: rimettere 'spenta'. Il codice della scansione (scansione/) si scarica dopo l'apertura della pagina (preparaFile);
+// le librerie dell'OCR (circa 4,5 MB) solo alla prima foto da leggere.
 const SCANSIONE_DOCUMENTI = 'attiva';   // 07/11/2026: 'attiva', decisione del titolare dopo le prove ('prova' dal 05/11/2026)
 // letto subito: dopo il caricamento daAreaClienti() toglie il frammento «#…» dall'indirizzo
 const scansioneInProva = /(?:^#|&)scansione=prova(?:&|$)/.test(window.location.hash || '');
@@ -1045,14 +1045,27 @@ function bloccoScansione(i, sezioneDocumento) {
       `;
 }
 
-let moduloScansione = null, scansioneMancante = false;
+// Codice della scansione: si scarica una volta sola. Prima i tre file, insieme (il primo chiede gli altri due: uno dopo l'altro, su una rete
+// lenta, erano due attese), poi import() li trova già nella memoria del browser. Così, se la rete manca, si può riprovare: di un import()
+// fallito, invece, molti iPhone si ricordano fino alla ricarica della pagina e non chiedono più quel file (WebKit, bug 319492).
+let moduloScansione = null, scansioneInArrivo = null, scansioneMancante = false;
+function caricaScansione() {
+  if (!scansioneInArrivo) {
+    const file = ['./scansione/scansione-documento.js', './scansione/lettura-documento.js', './scansione/immagine.js'];
+    scansioneInArrivo = Promise.all(file.map(async f => { const r = await fetch(f); if (!r.ok) throw new Error('HTTP ' + r.status); await r.arrayBuffer(); }))
+      .then(() => import('./scansione/scansione-documento.js'))
+      .then(m => (moduloScansione = m), e => { scansioneInArrivo = null; throw e; });
+  }
+  return scansioneInArrivo;
+}
+
 // Ogni passo di un ospite la avvia una volta: alla creazione del passo o, se il codice non era arrivato, quando lo si apre o torna la rete.
 const scansioniAvviate = new Set();
 async function avviaScansione(n) {
   const blocco = document.getElementById(`scan-doc-${n}`);
   if (!blocco || scansioniAvviate.has(n)) return;
   try {
-    if (!moduloScansione) moduloScansione = await import('./scansione/scansione-documento.js');
+    if (!moduloScansione) await caricaScansione();      // se è già qui (preparaFile) non si aspetta: il passo compare già completo
     if (scansioniAvviate.has(n)) return;
     scansioniAvviate.add(n);
     moduloScansione.apri(n, {
@@ -1070,6 +1083,14 @@ async function avviaScansione(n) {
   }
 }
 
+// File che servono dai passi degli ospiti in poi: il codice della scansione e l'elenco dei comuni (circa 120 KB in tutto). Si scaricano appena
+// la pagina è aperta e il telefono non ha altro da fare: al passo «Ospite 1» sono già qui, senza attese, e una pagina rimasta aperta mentre il
+// sito si aggiorna non chiede più file della versione di prima, che in rete non ci sono più. Se non arrivano si riprova a quel passo.
+function preparaFile() {
+  if (scansioneDisponibile()) caricaScansione().catch(() => {});
+  if (window.ElencoComuni) window.ElencoComuni.carica();
+}
+window.addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1000)))(preparaFile, { timeout: 5000 }));
 window.addEventListener('online', () => { if (scansioneMancante && currentStep >= 2) avviaScansione(currentStep - 1); });
 
 // === GENERAZIONE STEP OSPITI ===

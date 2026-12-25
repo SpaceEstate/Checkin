@@ -1,6 +1,6 @@
 // scansione/scansione-documento.js — scansione FACOLTATIVA del documento nel browser dell'ospite (docs/scansione-documenti.md).
 //
-// Si scarica con il passo dell'ospite, quando la scansione è accesa (checkin.js → avviaScansione); le librerie dell'OCR solo alla
+// Si scarica dopo l'apertura della pagina, quando la scansione è accesa (checkin.js → preparaFile); le librerie dell'OCR solo alla
 // prima foto. Tutto avviene qui, sul dispositivo: l'immagine non viene mai inviata, salvata o copiata altrove. Regole:
 //  - ospiti diversi dal responsabile: la foto serve solo a leggere i dati. Si decodifica in memoria, si legge, e si scarta:
 //    campo file svuotato subito, bitmap chiusa, canvas azzerati, worker dell'OCR chiuso a fine lettura (la sua memoria,
