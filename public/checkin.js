@@ -1430,6 +1430,8 @@ function preparaRiepilogo() {
   
   let ospitiHTML = '<h3 style="font-size: 1.5rem; color: #6c5f55; margin-bottom: 20px;" data-i18n="summary.ospitiTitle">👥 Ospiti</h3>';
   
+  // i nomi come li ha scritti l'ospite: copiati dalla riga del passaporto («ROSSI<<ANNA») prima sparivano dal primo «<» in poi
+  const comeScritto = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   for (let i = 1; i <= numeroOspiti; i++) {
     const cognome = document.querySelector(`input[name="ospite${i}_cognome"]`)?.value || '';
     const nome = document.querySelector(`input[name="ospite${i}_nome"]`)?.value || '';
@@ -1439,7 +1441,7 @@ function preparaRiepilogo() {
     
     ospitiHTML += `
       <div class="guest-summary" style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 12px; border: 1px solid #dccfb6;">
-        <strong style="color: #6c5f55; font-size: 1.05rem; display: block;">${cognome} ${nome}</strong>
+        <strong style="color: #6c5f55; font-size: 1.05rem; display: block;">${comeScritto(cognome)} ${comeScritto(nome)}</strong>
         ${i === 1 ? `<span style="color: #7a2e39; font-size: 0.9rem; display: block;" data-i18n="summary.responsabile">(Responsabile)</span>` : ''}
         <span class="age" style="color: #6c5f55; font-size: 0.9rem; display: block; margin-top: 5px;"
               data-i18n-key="${etaChiave}" data-i18n-params='${JSON.stringify({ eta })}'>

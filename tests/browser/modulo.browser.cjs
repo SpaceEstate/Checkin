@@ -58,6 +58,23 @@ test('numero di ospiti cambiato dopo aver creato i passi: i passi seguono il nuo
   } finally { await x.chiudi(); }
 });
 
+test('riepilogo: i nomi si vedono come li ha scritti l\'ospite, anche copiati dalla riga in fondo al passaporto («ROSSI<<ANNA») o con «&» e virgolette', async () => {
+  const x = await apri();
+  try {
+    const p = x.page;
+    await soggiornoAMano(p, { ospiti: 2 });
+    await avanti(p, 'step-1', 'step-2');
+    await compila(p, 1, { cognome: 'ROSSI<<ANNA<MARIA', nome: 'Anna' });
+    await avanti(p, 'step-2', 'step-3');
+    await compila(p, 2, { cognome: 'O\'Neil & Figli', nome: 'Tom "Tommy"' });
+    await avanti(p, 'step-3', 'step-final');
+    // prima il nome si fermava al primo «<» («ROSSI<»): il resto diventava un pezzo di pagina
+    assert.deepEqual(await p.locator('.guest-summary strong').allInnerTexts(), ['ROSSI<<ANNA<MARIA Anna', 'O\'Neil & Figli Tom "Tommy"']);
+    assert.equal(await p.locator('.guest-summary .age').count(), 2);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});
+
 // ---- Verifica della prenotazione ----
 
 test('verifica riuscita e «Torna indietro»: il pulsante di verifica è di nuovo attivo; «Non ho il numero» sblocca i campi; «✓ verificati» resta al cambio di lingua', async () => {
