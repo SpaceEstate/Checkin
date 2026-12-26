@@ -27,8 +27,9 @@ test.after(async () => {
 });
 
 // Apre il check-in con la scansione nello stato voluto; registra richieste, console ed errori della pagina.
-// dispositivo: un profilo di Playwright (per esempio 'Pixel 7', telefono Android); prima: pagina aperta prima del check-in (tasto «indietro»)
-async function apri({ scansione = 'attiva', hash = '', mobile = false, initScript = null, fotocamera = false, dispositivo = null, prima = null } = {}) {
+// dispositivo: un profilo di Playwright (per esempio 'Pixel 7', telefono Android); prima: pagina aperta prima del check-in (tasto «indietro»);
+// orologio: l'ora della pagina si può spostare in avanti (page.clock)
+async function apri({ scansione = 'attiva', hash = '', mobile = false, initScript = null, fotocamera = false, dispositivo = null, prima = null, orologio = false } = {}) {
   const srv = await avvia({ scansione });
   const context = await browser.newContext(Object.assign({}, dispositivo ? devices[dispositivo] : mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' } : { viewport: { width: 1280, height: 900 } },
     fotocamera ? { permissions: ['camera'] } : {}));
@@ -39,6 +40,7 @@ async function apri({ scansione = 'attiva', hash = '', mobile = false, initScrip
     URL.revokeObjectURL = function () { window.__prova.blobRevocati++; return r.apply(this, arguments); };
   });
   if (initScript) await context.addInitScript(initScript);
+  if (orologio) await context.clock.install();
   const page = await context.newPage();
   const rete = [], console_ = [], errori = [];
   context.on('request', r => rete.push({ metodo: r.method(), url: r.url(), corpo: r.postData() || '' }));
@@ -988,6 +990,48 @@ test('tempo scaduto e lettore non scaricabile: messaggio chiaro, si continua a m
     await imposta(offline.page, 2, OSPITE2_A_MANO);
     await avanti(offline.page, '#step-4');
   } finally { await offline.chiudi(); }
+});
+
+// 26/12/2026: con il telefono in tasca, o un'altra app davanti, il sistema ferma insieme la pagina e il lettore. Anche quei minuti contavano nel
+// limite di tempo: al ritorno compariva «troppo tempo» senza che il lettore avesse potuto finire. Il limite resta per un lettore che non risponde.
+test('telefono in tasca durante la lettura: al ritorno la lettura finisce, foto e PDF; il limite di tempo vale solo a pagina attiva', async () => {
+  const x = await apri({ mobile: true, orologio: true, initScript: () => {
+    // il lettore fermo (nessun passaggio dell'OCR arriva a destinazione) finché la prova non lo fa ripartire
+    const invia = Worker.prototype.postMessage, fermi = [];
+    window.__lettore = { fermo: true, fermi, riparti() { this.fermo = false; for (const [w, a] of fermi.splice(0)) invia.apply(w, a); } };
+    Worker.prototype.postMessage = function (m) { if (m && m.action === 'recognize' && window.__lettore.fermo) fermi.push([this, arguments]); else invia.apply(this, arguments); };
+  } }), p = x.page;
+  const leggiConPausa = async (...foto) => {
+    await p.evaluate(() => { window.__lettore.fermo = true; });
+    await caricaPerOspite(p, 2, ...foto);
+    await p.waitForFunction(() => window.__lettore.fermi.length);
+  };
+  try {
+    await iniziaFlusso(p);
+    await vaiAlPasso(p, 3);
+    await scegliScansione(p, 2);
+    const fronte = { cognome: 'PROVACCIA', nome: 'ERMENEGILDA', nascita: '1980-04-19', luogo_nascita: 'Italia', comune: 'ROMA' };
+    // il telefono si ferma al primo passaggio: la foto capovolta si legge solo con quelli dopo, il sesso e la cittadinanza stanno nella
+    // seconda parte del PDF (il retro)
+    for (const [nome, contenuto, attesi] of [['capovolta.jpg', await trasforma(p, CIE.fronte, { ruota: 180 }), fronte],
+      ['fronte-e-retro.pdf', pdfA4FronteRetro(fs.readFileSync(CIE.fronte), fs.readFileSync(CIE.retro)), Object.assign({ genere: 'F', cittadinanza: 'Italia' }, fronte)]]) {
+      await leggiConPausa(null, 1, contenuto, nome);
+      await p.clock.fastForward(10 * 60e3);                    // dieci minuti in tasca: l'ora va avanti, la pagina no
+      await p.evaluate(() => window.__lettore.riparti());
+      const esito = await attendiFine(p, 2, [1]), v = await valori(p, 2);
+      assert.doesNotMatch(esito, /troppo tempo/, nome);
+      for (const [k, atteso] of Object.entries(attesi)) assert.equal(v[k], atteso, nome + ': ' + k);
+    }
+    // a pagina attiva un lettore che non risponde non fa aspettare all'infinito, nemmeno se prima il telefono è stato in tasca
+    await leggiConPausa(file('passaporto-de.jpg'));
+    await p.clock.fastForward(10 * 60e3);
+    await p.clock.runFor(30e3);
+    assert.ok(await p.isVisible('#scan-pannello-2 .scan-avanzamento'), 'dopo 30 secondi di lavoro si legge ancora');
+    await p.clock.runFor(20e3);
+    assert.match(await attendiFine(p, 2, [1], 10000), /troppo tempo/);
+    assert.deepEqual(x.errori, []);
+    assert.equal(p.workers().length, 0, 'nessun lettore dimenticato in memoria');
+  } finally { await x.chiudi(); }
 });
 
 test('schermo stretto, CPU della pagina rallentata 6 volte (il worker dell\'OCR non è rallentato: i tempi veri vanno misurati sui telefoni), testi in inglese', async () => {

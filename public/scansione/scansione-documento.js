@@ -24,6 +24,7 @@ const LATO_ANALISI = 1400;        // lato lungo della copia piccola su cui si ce
 const ALTEZZA_MRZ = 40;           // altezza delle lettere nel ritaglio della MRZ (px)
 const ALTEZZA_TESTO = 26;         // altezza delle lettere nel ritaglio del testo stampato (px)
 const PARAMETRI_MRZ = { tessedit_char_whitelist: MRZ_LETTERE, tessedit_pageseg_mode: '6' };
+const BATTITO = 500, SOSTA = 2000;   // ms: vedi orologio()
 
 let ctx = null;                  // funzioni e dati di checkin.js: t, stati, province, numeroOspiti(), inputDocumento…
 const ospiti = new Map();        // numero dell'ospite → stato isolato
@@ -242,6 +243,7 @@ async function esegui(s, elenco) {
   lavoro = l;
   const errori = [];
   let fatti = 0;
+  const battito = setInterval(orologio, BATTITO);
   try {
     avanzamento(s, 'scan.preparazione', 0.02);
     for (const voce of l.coda) statoLato(s, voce.k, 'scan.inAttesa');
@@ -270,6 +272,7 @@ async function esegui(s, elenco) {
       }
     }
   } finally {
+    clearInterval(battito);
     chiudiWorker(l);                            // memoria dell'OCR (e dell'immagine) restituita subito
     if (lavoro === l) lavoro = null;
     if (!lavoro || lavoro.n !== s.n) fineAvanzamento(s);     // non la barra di una lettura nuova dello stesso ospite, già partita
@@ -338,8 +341,8 @@ async function leggiFile(l, file, quota, opzioni) {
   } finally {
     immagine.chiudi();
   }
-  const inizio = Date.now();
-  const resto = () => TEMPI.lettura - (Date.now() - inizio);
+  const inizio = orologio();
+  const resto = () => TEMPI.lettura - (orologio() - inizio);
   try {
     const sfocata = I.nitidezza(pagina.g, pagina.w, pagina.h) < 18;
     if (!l.worker) l.worker = await avviaWorker(l, q => quota(0.05 + 0.25 * q));
@@ -700,11 +703,32 @@ async function avviaWorker(l, quota) {
   }
 }
 
+// ---- Limiti di tempo ----
+
+// I millisecondi in cui la pagina ha lavorato: i limiti (TEMPI) si misurano con questi, non con l'ora. Con il telefono in tasca, o un'altra
+// app davanti, il sistema ferma insieme la pagina e il lettore: contando anche quei minuti, al ritorno la lettura finiva con «troppo tempo»
+// (o con pochi dati) senza aver potuto leggere. Durante una lettura c'è un battito ogni mezzo secondo (esegui): se dall'ultimo passa più di
+// SOSTA, la pagina era ferma e l'attesa vale SOSTA.
+let lavorato = 0, ultimoBattito = 0;
+function orologio() {
+  const ora = Date.now();
+  lavorato += Math.min(Math.max(ora - ultimoBattito, 0), SOSTA);
+  ultimoBattito = ora;
+  return lavorato;
+}
+
 function conTempo(promessa, ms, codice) {
+  const inizio = orologio();
   let timer;
   return Promise.race([
     promessa,
-    new Promise((_, ko) => { timer = setTimeout(() => ko(errore(codice)), ms); })
+    new Promise((_, ko) => {
+      const scade = () => {
+        const resta = ms - (orologio() - inizio);
+        if (resta > 0) timer = setTimeout(scade, resta); else ko(errore(codice));
+      };
+      timer = setTimeout(scade, ms);
+    })
   ]).finally(() => clearTimeout(timer));
 }
 
@@ -866,7 +890,7 @@ async function leggiPdf(l, file, quota) {
   // PDF sostituiti con quelli del sistema (nessun file di caratteri da altri domini)
   const compito = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: new URL('pdfjs/wasm/', VENDOR).href, useSystemFonts: true, enableXfa: false });
   const pdf = async promessa => { try { return await promessa; } catch (e) { throw e && e.codice ? e : errore('pdf'); } };   // danneggiato o protetto
-  const pezzi = [], pagineAperte = [], inizio = Date.now();
+  const pezzi = [], pagineAperte = [], inizio = orologio();
   let fatto = 0;
   const avanza = q => { fatto = Math.max(fatto, q); quota(fatto); };
   const leggi = async (pz, k, da, a) => {
@@ -887,7 +911,7 @@ async function leggiPdf(l, file, quota) {
       pagineAperte.push(pagina);
       const { riquadri, misure } = await pdf(riquadriPagina(lib, pagina));
       for (let j = 0; j < riquadri.length && !inutile(l); j++) {
-        if (Date.now() - inizio > TEMPI.lettura) break tutte;          // un PDF non dura più di una foto lenta
+        if (orologio() - inizio > TEMPI.lettura) break tutte;          // un PDF non dura più di una foto lenta
         const pz = { pagina, r: riquadri[j], misure: misure[j], lettura: null };
         pezzi.push(pz);
         await leggi(pz, 0, 0.8 * (i - 1 + j / riquadri.length) / pagine, 0.8 * (i - 1 + (j + 1) / riquadri.length) / pagine);
@@ -899,7 +923,7 @@ async function leggiPdf(l, file, quota) {
     const tot = pezzi.length ? unisciLetture(pezzi.map(pz => pz.lettura).filter(Boolean)) : null;
     const di = pezzi.filter(pz => pz.misure.length > 1 && daRileggere(pz.lettura, tot));
     for (const [n, pz] of di.entries()) {
-      if (inutile(l) || Date.now() - inizio > TEMPI.lettura / 2) break;
+      if (inutile(l) || orologio() - inizio > TEMPI.lettura / 2) break;
       await leggi(pz, 1, 0.8 + 0.2 * n / di.length, 0.8 + 0.2 * (n + 1) / di.length);
     }
   } finally {
