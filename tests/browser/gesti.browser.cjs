@@ -123,10 +123,18 @@ test('«indietro» del telefono: un passo alla volta con tutti i dati scritti, d
   } finally { await x.chiudi(); }
 });
 
-test('«indietro» con una domanda aperta chiude la domanda; pagina ricaricata a metà: riparte dal primo passo e «indietro» esce subito', async () => {
+test('domanda di conferma: un doppio tocco non la chiude appena aperta, un tocco fuori e «indietro» sì; pagina ricaricata a metà: riparte dal primo passo e «indietro» esce subito', async () => {
   const x = await apri({ contesto: IPHONE }), p = x.page;
   try {
     await verifica(p);
+    // prima il secondo tocco cadeva sullo sfondo della domanda appena comparsa e la chiudeva: l'ospite vedeva solo un lampo
+    const b = await (async () => { const l = p.locator('#step-1 .btn-secondary'); await l.scrollIntoViewIfNeeded(); await dormi(300); return l.boundingBox(); })();
+    const tocco = () => p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await tocco(); await dormi(120); await tocco();
+    await dormi(600);
+    assert.equal(await p.locator('.confirm-overlay').count(), 1, 'la domanda resta aperta');
+    await tocco(); await p.waitForSelector('.confirm-overlay', { state: 'detached' });      // un tocco fuori, dopo: si chiude, come sempre
+    assert.equal(await passoAttivo(p), 'step-1');
     await p.click('#step-1 .btn-secondary');
     await p.waitForSelector('.confirm-overlay');
     await indietro(p); await p.waitForSelector('.confirm-overlay', { state: 'detached' });

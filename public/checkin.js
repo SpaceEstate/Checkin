@@ -409,7 +409,7 @@ function showNotification(message, type = 'info') {
 // come Gmail/Booking/Airbnb). Ritorna una Promise<boolean>.
 function showConfirm(message, { confermaLabel = t('confirm.conferma'), annullaLabel = t('confirm.annulla') } = {}) {
   return new Promise(resolve => {
-    document.querySelectorAll('.confirm-overlay').forEach(el => el.remove());
+    document.querySelectorAll('.confirm-overlay .btn-secondary').forEach(el => el.click());      // una domanda ancora aperta vale «Annulla»
 
     const overlay = document.createElement('div');
     overlay.className = 'confirm-overlay';
@@ -445,7 +445,9 @@ function showConfirm(message, { confermaLabel = t('confirm.conferma'), annullaLa
 
     btnAnnulla.addEventListener('click', () => chiudi(false));
     btnConferma.addEventListener('click', () => chiudi(true));
-    overlay.addEventListener('click', e => { if (e.target === overlay) chiudi(false); });
+    // un tocco fuori la chiude; non il secondo tocco di un doppio tocco sul pulsante che l'ha aperta: spariva prima di poterla leggere
+    const aperta = performance.now();
+    overlay.addEventListener('click', e => { if (e.target === overlay && performance.now() - aperta > 400) chiudi(false); });
     document.addEventListener('keydown', onKeydown);
 
     actions.appendChild(btnAnnulla);

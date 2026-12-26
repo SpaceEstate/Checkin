@@ -23,6 +23,8 @@ nessun dato): `segnaVoce` in `checkin.js`, chiamata da `mostraStepCorrente`.
   con tutto quello che c'è scritto. Dal primo passo si esce, come sempre.
 - «Avanti» del browser equivale al pulsante «Avanti»: stessi controlli; se manca un dato si resta dove si è.
 - Con la fotocamera, una domanda o il riquadro del pagamento aperti, «indietro» chiude solo quelli. Mentre la banca risponde non fa nulla.
+- La domanda di «Torna indietro» (prenotazione verificata) si chiude anche con un tocco fuori, ma non con il secondo tocco di un doppio tocco:
+  prima compariva e spariva subito.
 - Pagina ricaricata a metà: il modulo riparte dal primo passo e «indietro» esce al primo tocco.
 - Dopo un pagamento riuscito, «indietro» dalla pagina finale apre un modulo vuoto: lo stesso check-in non si paga due volte.
 - Tornando dalla pagina di Stripe con «indietro» il riepilogo è di nuovo pronto, con i dati, se il browser ha tenuto la pagina in memoria.
