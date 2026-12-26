@@ -15,7 +15,7 @@
     "postgres": "^3.4.4"
   },
   "devDependencies": {
-    "@vercel/node": "^3.2.27"
+    "acorn": "8.19.0"
   },
   "engines": {
     "node": "22.x"
