@@ -5,7 +5,7 @@
 //  - la MRZ, trovata dovunque sia nella foto e in qualunque verso (analizzaPagina), ritagliata dritta e in bianco e nero;
 //  - la zona con il testo stampato.
 // E a correggere l'errore tipico dell'OCR sulla MRZ: le file di «<» lette come L, K o C. La forma del «<» si riconosce
-// dall'immagine (eChevron) e la riga letta si allinea ai caratteri trovati nell'immagine (allineaRigaMrz).
+// dall'immagine (eChevron) e la riga letta si allinea ai caratteri trovati nell'immagine (allineaSimboli).
 //
 // Il «grigio» è il canale più chiaro di ogni pixel (max di R, G, B): il nero delle scritte resta nero, mentre i fondi colorati
 // del documento (disegni azzurri e verdi, la scritta arancione «ITALIA» sul retro della CIE) diventano chiari e spariscono.
@@ -32,21 +32,6 @@ export function riduci(g, w, h, nw, nh) {
     }
   }
   return out;
-}
-
-export function sogliaOtsu(g) {
-  const ist = new Uint32Array(256);
-  for (let i = 0; i < g.length; i++) ist[g[i]]++;
-  let somma = 0; for (let v = 0; v < 256; v++) somma += v * ist[v];
-  let sB = 0, wB = 0, soglia = 127, massimo = -1;
-  for (let v = 0; v < 256; v++) {
-    wB += ist[v]; if (!wB) continue;
-    const wF = g.length - wB; if (!wF) break;
-    sB += v * ist[v];
-    const mB = sB / wB, mF = (somma - sB) / wF, tra = wB * wF * (mB - mF) * (mB - mF);
-    if (tra > massimo) { massimo = tra; soglia = v; }
-  }
-  return soglia;
 }
 
 // Bianco e nero «locale» (Sauvola): la soglia segue la luce della zona, quindi riflessi e ombre non cancellano le lettere.
@@ -486,34 +471,10 @@ export function allineaSimboli(simboli, riga) {
   return { testo, conf: celle.map(c => c.g.chevron ? 100 : c.s ? Math.max(1, c.s.confidence) : 0) };
 }
 
-// Allinea il testo letto dall'OCR per una riga della MRZ ai caratteri trovati nell'immagine: dove l'immagine ha un «<»
-// si scrive «<» (anche se l'OCR ha letto L, K, C…), dove ha un'altra lettera si prende quella letta dall'OCR. Un carattere
-// che l'OCR ha saltato resta «?» (la riga non passerà le cifre di controllo: nessun dato inventato).
+// lettere e segni che l'OCR scrive al posto di un «<»
 const CONFONDIBILI = 'LKCEIXZS1(<';
 // casella ignota in mezzo a una fila di «<» (o in fondo a una fila): con una L, una K… letta lì è un «<»
 const vicinoChevron = (glifi, i) => (i > 0 && glifi[i - 1].chevron) && (i + 1 >= glifi.length || glifi[i + 1].chevron || glifi[i + 1].ignoto);
-export function allineaRigaMrz(testo, glifi) {
-  const t = String(testo || '').replace(/\s+/g, ''), n = glifi.length, m = t.length;
-  const SALTA_GLIFO = 0.8, SALTA_LETTERA = 0.6;
-  const costo = (g, c) => g.ignoto ? 0.1 : g.chevron ? (c === '<' ? 0 : CONFONDIBILI.includes(c) ? 0.25 : 0.95) : (c === '<' ? 0.7 : 0);
-  const dp = new Float64Array((n + 1) * (m + 1)), da = new Uint8Array((n + 1) * (m + 1));
-  const I = (i, j) => i * (m + 1) + j;
-  for (let i = 1; i <= n; i++) { dp[I(i, 0)] = i * SALTA_GLIFO; da[I(i, 0)] = 1; }
-  for (let j = 1; j <= m; j++) { dp[I(0, j)] = j * SALTA_LETTERA; da[I(0, j)] = 2; }
-  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
-    const a = dp[I(i - 1, j - 1)] + costo(glifi[i - 1], t[j - 1]), b = dp[I(i - 1, j)] + SALTA_GLIFO, c = dp[I(i, j - 1)] + SALTA_LETTERA;
-    if (a <= b && a <= c) { dp[I(i, j)] = a; da[I(i, j)] = 0; } else if (b <= c) { dp[I(i, j)] = b; da[I(i, j)] = 1; } else { dp[I(i, j)] = c; da[I(i, j)] = 2; }
-  }
-  const out = new Array(n);
-  let i = n, j = m;
-  while (i > 0 || j > 0) {
-    const d = da[I(i, j)];
-    if (i > 0 && j > 0 && d === 0) { out[i - 1] = glifi[i - 1].chevron ? '<' : glifi[i - 1].ignoto && vicinoChevron(glifi, i - 1) && CONFONDIBILI.includes(t[j - 1]) ? '<' : t[j - 1]; i--; j--; }
-    else if (i > 0 && (j === 0 || d === 1)) { out[i - 1] = glifi[i - 1].chevron ? '<' : '?'; i--; }
-    else j--;
-  }
-  return out.join('');
-}
 
 // Nitidezza: deviazione del laplaciano su una copia piccola (lato lungo 512) con il contrasto disteso. Valori bassi = foto
 // mossa o sfocata (stessa misura e stessa soglia di prima, calcolata sul grigio invece che sulla tela).

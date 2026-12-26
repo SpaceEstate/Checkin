@@ -222,10 +222,6 @@ const I18N_UI = {
     "payment.suggerimentoFoto": "Usa una foto con risoluzione più bassa.",
     "payment.impossibileProcessare": "Impossibile processare il documento. Riprova con un'immagine diversa.",
     "payment.payloadTroppoGrande": "Payload troppo grande ({mb} MB). Riduci la qualità del documento.",
-    "success.title": "✅ Check-in completato!",
-    "success.line1": "Grazie per aver completato la registrazione.",
-    "success.line2": "Ti auguriamo un soggiorno piacevole!",
-    "success.refLabel": "Riferimento pratica:",
     "progress.label": "Passo {current} di {total}",
 
     "successPage.title": "Pagamento riuscito - La Columbera",
@@ -528,10 +524,6 @@ const I18N_UI = {
     "payment.suggerimentoFoto": "Use a lower-resolution photo.",
     "payment.impossibileProcessare": "Unable to process the document. Try again with a different image.",
     "payment.payloadTroppoGrande": "Payload too large ({mb} MB). Reduce the document quality.",
-    "success.title": "✅ Check-in completed!",
-    "success.line1": "Thank you for completing your registration.",
-    "success.line2": "We wish you a pleasant stay!",
-    "success.refLabel": "Booking reference:",
     "progress.label": "Step {current} of {total}",
 
     "successPage.title": "Payment successful - La Columbera",
@@ -834,10 +826,6 @@ const I18N_UI = {
     "payment.suggerimentoFoto": "Verwenden Sie ein Foto mit geringerer Auflösung.",
     "payment.impossibileProcessare": "Das Dokument konnte nicht verarbeitet werden. Versuchen Sie es mit einem anderen Bild erneut.",
     "payment.payloadTroppoGrande": "Datenpaket zu groß ({mb} MB). Reduzieren Sie die Dokumentqualität.",
-    "success.title": "✅ Check-in abgeschlossen!",
-    "success.line1": "Vielen Dank für den Abschluss der Anmeldung.",
-    "success.line2": "Wir wünschen Ihnen einen angenehmen Aufenthalt!",
-    "success.refLabel": "Buchungsreferenz:",
     "progress.label": "Schritt {current} von {total}",
 
     "successPage.title": "Zahlung erfolgreich - La Columbera",

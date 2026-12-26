@@ -26,7 +26,7 @@ test('numero di ospiti cambiato dopo aver creato i passi: i passi seguono il nuo
     await p.click('#step-2 .btn-secondary'); await p.waitForSelector('#step-1.active');
     await p.selectOption('#numero-ospiti', '3');
     await avanti(p, 'step-1', 'step-2');
-    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.step')].map(s => s.id)), ['step-0', 'step-1', 'step-2', 'step-3', 'step-4', 'step-final', 'step-success'], 'un passo per ognuno dei tre ospiti, in ordine');
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.step')].map(s => s.id)), ['step-0', 'step-1', 'step-2', 'step-3', 'step-4', 'step-final'], 'un passo per ognuno dei tre ospiti, in ordine');
     assert.equal(await p.inputValue('[name="ospite1_cognome"]'), 'Esempio', 'i dati del primo ospite sono ancora lì');
     assert.equal((await p.textContent('#step-3 .button-group .btn-primary')).trim(), 'Prossimo ospite →', 'il secondo ospite non è più l\'ultimo');
     assert.equal((await p.textContent('#step-4 .button-group .btn-primary')).trim(), 'Vai al riepilogo →');

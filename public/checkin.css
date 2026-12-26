@@ -429,11 +429,7 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
 }
 
 /* Input data: reset cross-browser + icona calendario custom */
-.form-input[type="date"],
-.form-input[type="datetime-local"],
-.form-input[type="month"],
-.form-input[type="time"],
-.form-input[type="week"] {
+.form-input[type="date"] {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
@@ -488,8 +484,7 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
   background-size: 20px 20px;
 }
 
-.form-input[type="date"]:focus,
-.form-input[type="datetime-local"]:focus {
+.form-input[type="date"]:focus {
   outline: none;
   border-color: var(--color-accent-200);
   box-shadow: 0 0 0 3px rgba(var(--color-accent-200-rgb), 0.15);
@@ -1014,7 +1009,6 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
   box-shadow: 0 6px 20px rgba(var(--color-accent-300-rgb), 0.4);
 }
 
-.btn.disabled,
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -1204,40 +1198,6 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
   box-shadow: 0 0 0 3px rgba(var(--color-accent-200-rgb), 0.15);
 }
 
-.privacy-input:required:invalid ~ .button-group .btn-success {
-  opacity: 0.5;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.privacy-input:required:valid ~ .button-group .btn-success {
-  opacity: 1;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-/* ============================================================
-   MESSAGGIO DI SUCCESSO
-   ============================================================ */
-.success-message {
-  text-align: center;
-  padding: 40px;
-  background: linear-gradient(135deg, var(--color-bg-cream) 0%, var(--color-border) 100%);
-  border-radius: 16px;
-  color: var(--color-text);
-}
-
-.success-message h3 {
-  font-size: 2rem;
-  margin-bottom: 15px;
-  color: var(--color-accent-300-dark);
-}
-
-.success-message p {
-  font-size: 1.1rem;
-  margin-bottom: 10px;
-}
-
 /* ============================================================
    DATE INPUT — wrapper custom per mobile (usato via JS)
    ============================================================ */
@@ -1325,48 +1285,6 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
 
 .date-input-wrapper.mobile-date-input .date-picker-btn:active {
   transform: scale(0.95);
-}
-
-/* ============================================================
-   CODICI MULTIPLI (successo-pagamento.html)
-   ============================================================ */
-.multi-codes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 20px;
-  width: 100%;
-}
-
-.code-item {
-  background: rgba(255, 255, 255, 0.15);
-  padding: 20px;
-  border-radius: 12px;
-  text-align: center;
-}
-
-.code-label {
-  font-size: 1.2rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-  color: var(--color-white);
-  opacity: 0.95;
-}
-
-.code-number {
-  font-size: 2.2rem;
-  font-weight: bold;
-  letter-spacing: 0.15em;
-  margin: 15px 0;
-  background: rgba(255, 255, 255, 0.2);
-  padding: 15px;
-  border-radius: 8px;
-}
-
-.code-desc {
-  display: block;
-  font-size: 0.85rem;
-  opacity: 0.8;
-  margin-top: 8px;
 }
 
 /* ============================================================
@@ -1531,8 +1449,7 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
     padding: 12px 14px;
   }
 
-  .form-input[type="date"],
-  .form-input[type="datetime-local"] {
+  .form-input[type="date"] {
     font-size: 16px;
     min-height: 50px;
     padding: 14px 45px 14px 12px;
@@ -1761,20 +1678,6 @@ html.da-tradurre .container > * { visibility: hidden; animation: testo-visibile 
     min-width: 48px;
     min-height: 48px;
     padding: 12px;
-    font-size: 1rem;
-  }
-
-  .multi-codes {
-    grid-template-columns: 1fr;
-    gap: 15px;
-  }
-
-  .code-number {
-    font-size: 1.8rem;
-    padding: 12px;
-  }
-
-  .code-label {
     font-size: 1rem;
   }
 }
@@ -2081,7 +1984,6 @@ body {
   color: var(--wine);
   margin-bottom: 6px;
 }
-.form-label small, .form-label .optional { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); }
 .required-mark { color: var(--wine); }
 .form-input, .form-select,
 .date-input-wrapper.mobile-date-input .date-text-input {
@@ -2243,11 +2145,7 @@ body {
 .privacy-input:focus-visible + .privacy-label .checkbox-custom { box-shadow: 0 0 0 3px rgba(122, 46, 57, .2); }
 .privacy-link, .page-privacy a { color: var(--wine); font-weight: 600; text-underline-offset: 3px; }
 
-/* esito, codici, conferme */
-.success-message { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
-.success-message h3 { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--wine); }
-.code-item { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
-.code-number { font-family: var(--font-serif); color: var(--wine); }
+/* conferme */
 .confirm-box { border-radius: 22px; border: 1px solid rgba(122, 46, 57, .12); box-shadow: var(--shadow-card); }
 .identity-hint { color: var(--muted); }
 
@@ -2795,9 +2693,6 @@ html.dispositivo-pc .camera-group {
 .scan-pannello .scan-titolo {
   margin: 0 0 12px;
   text-align: center;
-}
-.scan-pannello.scan-responsabile > .scan-lato-stato:empty {
-  display: none;
 }
 
 /* ✕ in alto a destra di un lato caricato (06/11/2026, richiesta del titolare): toglie il file o la foto sbagliati. Nei riquadri del

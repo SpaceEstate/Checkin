@@ -505,7 +505,6 @@ window.verificaPrenotazione = async function() {
   }
   
   const btn = document.querySelector('#step-0 .btn-primary');
-  const originalText = btn?.innerHTML || t('step0.verifyBtn');
   if (btn) {
     btn.disabled = true;
     btn.innerHTML = t('step0.verifyingBtn');
@@ -545,25 +544,16 @@ window.verificaPrenotazione = async function() {
         sbloccaDatiPrenotazione();        // blocchi di una verifica precedente (ospite tornato indietro): si riparte puliti
         precompilaDatiPrenotazione(result.dati);
         completaBlocchiPrenotazione();    // quello che non si è potuto precompilare resta da compilare
-        console.log('✅ [FIX] campo data-checkin dopo la precompilazione:', document.getElementById('data-checkin')?.value);
       });
     } else {
       // RESTA SULLA SCHERMATA - NON VA AVANTI
       showNotification(t('notif.prenotazioneNonTrovata'), 'error');
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = originalText;
-      }
       input?.focus();
     }
   } catch (error) {
     if (verifica !== questa) return;
     console.error('Errore verifica prenotazione:', error);
     showNotification(senzaRete() || t('notif.erroreVerifica'), 'error');
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = originalText;
-    }
     input?.focus();
   } finally {
     clearTimeout(scadenza);
@@ -692,8 +682,6 @@ window.prossimoStep = function() {
   
   mostraStepCorrente();
 }
-
-// === AGGIUNGI QUESTA FUNZIONE DI VERIFICA ALL'INIZIALIZZAZIONE ===
 
 
 window.indietroStep = function() {
@@ -1372,8 +1360,6 @@ function aggiornaPulsantiOspiti(ospiti) {
 // === RIEPILOGO ===
 // Si rifà da capo arrivando all'ultimo passo, cambiando lingua e se la scansione compila un dato.
 function preparaRiepilogo() {
-  console.log('📋 === PREPARAZIONE RIEPILOGO ===');
-  
   const totale = calcolaTotale();
   const summaryContent = document.getElementById('summary-content');
   
@@ -1381,9 +1367,6 @@ function preparaRiepilogo() {
     console.error('❌ Elemento summary-content non trovato!');
     return;
   }
-  
-  console.log('✅ Container riepilogo trovato');
-  console.log(`💰 Totale calcolato: €${totale.toFixed(2)}`);
   
   summaryContent.innerHTML = '';
   
@@ -1399,8 +1382,6 @@ function preparaRiepilogo() {
     : appartamenti.map(a => nomeAppartamentoTradotto(a)).join('<br>➕ ');
   
   const dataFormatted = formatDataItaliana(dataCheckin);
-  
-  console.log('📍 Dettagli:', { dataCheckin, appartamenti, numeroOspiti, numeroNotti });
   
   dettagliSection.innerHTML = `
     <h3 style="font-size: 1.5rem; color: #6c5f55; margin-bottom: 20px;" data-i18n="summary.dettagliTitle">📍 Dettagli soggiorno</h3>
@@ -1471,9 +1452,6 @@ function preparaRiepilogo() {
   
   summaryContent.appendChild(fragment);
   
-  console.log('✅ Riepilogo inserito nel DOM');
-  console.log('📋 === FINE PREPARAZIONE RIEPILOGO ===');
-  
   aggiornaBottonePagamento(totale);
 
   // ✅ FIX: i blocchi appena inseriti (dettagli soggiorno, ospiti, totale,
@@ -1487,38 +1465,6 @@ function preparaRiepilogo() {
   applicaTraduzioni(document.getElementById('step-final'));
 }
 
-// === FUNZIONE DI DEBUG ===
-// Aggiungi questa funzione per testare il riepilogo
-window.testRiepilogo = function() {
-  console.log('🧪 Test visualizzazione riepilogo');
-  
-  // Verifica che l'elemento esista
-  const summaryContent = document.getElementById('summary-content');
-  console.log('Container riepilogo:', summaryContent);
-  
-  if (!summaryContent) {
-    console.error('❌ #summary-content NON TROVATO nel DOM!');
-    console.log('HTML del form:', document.getElementById('checkin-form')?.innerHTML.substring(0, 500));
-    return;
-  }
-  
-  // Verifica che i dati siano presenti
-  console.log('Dati globali:', {
-    currentStep,
-    numeroOspiti,
-    numeroNotti,
-    dataCheckin,
-    stepGenerated
-  });
-  
-  // Forza preparazione riepilogo
-  console.log('🔄 Forzando preparazione riepilogo...');
-  preparaRiepilogo();
-  
-  // Verifica il contenuto
-  console.log('Contenuto summary-content:', summaryContent.innerHTML.substring(0, 500));
-}
-// SOSTITUISCI TUTTA LA FUNZIONE con questa:
 function aggiornaBottonePagamento(totale) {
   if (preparazione) return;      // il pagamento sta partendo (cambio di lingua): il pulsante resta quello, fermo
   const finalStep = document.getElementById('step-final');
@@ -1655,8 +1601,6 @@ window.togliFileDocumento = function(ospiteNum, lato, evento) {
   // da tastiera (click con detail 0) la ✕ sparisce: il fuoco passa al campo file dello stesso lato
   if (evento && evento.detail === 0) input.focus();
 };
-
-console.log('✅ Documento responsabile: fronte + retro obbligatori (solo fronte per il passaporto) - supporto fino a 9 ospiti');
 
 // === GESTIONE FOTOCAMERA ===
 let currentStream = null;
@@ -2819,19 +2763,6 @@ function potenziaTuosDateInput() {
   });
 }
 
-function ottimizzaSelectMobile() {
-  const selects = document.querySelectorAll('.form-select');
-  
-  selects.forEach(select => {
-    select.style.fontSize = '16px';
-    
-    const label = select.previousElementSibling;
-    if (label && label.classList.contains('form-label')) {
-      select.setAttribute('aria-labelledby', label.id || '');
-    }
-  });
-}
-
 function ottimizzaFormMobile() {
   if (!isMobile) return;
 
@@ -2840,16 +2771,6 @@ function ottimizzaFormMobile() {
   inputs.forEach(input => {
     if (!input.style.fontSize) {
       input.style.fontSize = '16px';
-    }
-
-    if (input.name && (input.name.includes('cognome') || input.name.includes('nome'))) {
-      input.setAttribute('autocomplete', 'on');
-      input.setAttribute('autocorrect', 'off');
-    }
-
-    if (input.name && input.name.includes('email')) {
-      input.type = 'email';
-      input.setAttribute('inputmode', 'email');
     }
 
     if (input.name && input.name.includes('numero') && input.type !== 'date' && input.name !== 'numero-prenotazione') {
@@ -2975,7 +2896,6 @@ document.addEventListener('DOMContentLoaded', function() {
   
   // Altre ottimizzazioni specifiche mobile
   if (isMobile) {
-    ottimizzaSelectMobile();
     ottimizzaFormMobile();
     gestisciKeyboardVirtuale();
   }
@@ -2984,18 +2904,6 @@ document.addEventListener('DOMContentLoaded', function() {
   window.addEventListener('pagehide', function() {
     if (currentStream) currentStream.getTracks().forEach(track => track.stop());
   });
-
-  // Verifica che summary-content esista
-  setTimeout(() => {
-    const summaryContent = document.getElementById('summary-content');
-    if (!summaryContent) {
-      console.error('⚠️ ATTENZIONE: #summary-content non trovato nel DOM al caricamento!');
-      console.log('Verifica che index.html contenga <div id="summary-content"></div> dentro #step-final');
-    } else {
-      console.log('✅ #summary-content presente nel DOM');
-    }
-  }, 500);
-  
 }); // ⬅️ FINE DOMContentLoaded - CHIUSURA CORRETTA
 
 // Nota: gli stili per .date-text-input.error e .date-picker-btn erano prima
