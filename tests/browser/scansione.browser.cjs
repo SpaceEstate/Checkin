@@ -1034,6 +1034,46 @@ test('telefono in tasca durante la lettura: al ritorno la lettura finisce, foto 
   } finally { await x.chiudi(); }
 });
 
+// 26/12/2026: i 45 secondi della prima foto comprendevano lo scaricamento del lettore (4,5 MB): con una rete molto lenta la foto, leggibile,
+// finiva con «Non riesco a leggere». E la libreria dei PDF non aveva un limite: se non arrivava, la barra restava lì senza fine.
+test('lettore che arriva lentamente: la prima foto e il primo PDF hanno comunque tutto il loro tempo; se non arriva, messaggio chiaro', async () => {
+  const x = await apri({ mobile: true, orologio: true }), p = x.page;
+  const inAttesa = [];
+  const trattieni = r => { inAttesa.push(r); };
+  const arriva = async () => { for (const r of inAttesa.splice(0)) await r.continue(); };
+  const attesa = async () => { for (let i = 0; i < 200 && !inAttesa.length; i++) await new Promise(ok => setTimeout(ok, 50)); assert.equal(inAttesa.length, 1, 'file del lettore chiesto'); };
+  try {
+    await iniziaFlusso(p);
+    await vaiAlPasso(p, 3);
+    await scegliScansione(p, 2);
+    await x.context.route('**/tessdata/**', trattieni);
+    const fronte = { cognome: 'PROVACCIA', nome: 'ERMENEGILDA', nascita: '1980-04-19', luogo_nascita: 'Italia', comune: 'ROMA' };
+    const a4 = pdfA4FronteRetro(fs.readFileSync(CIE.fronte), fs.readFileSync(CIE.retro));
+    for (const [nome, contenuto, attesi] of [['capovolta.jpg', await trasforma(p, CIE.fronte, { ruota: 180 }), fronte], ['fronte-e-retro.pdf', a4, Object.assign({ genere: 'F', cittadinanza: 'Italia' }, fronte)]]) {
+      await caricaPerOspite(p, 2, null, 1, contenuto, nome);
+      await attesa();
+      await p.clock.runFor(50e3);                              // il lettore ci mette 50 secondi (il suo limite è 60)
+      assert.ok(await p.isVisible('#scan-pannello-2 .scan-avanzamento'), nome + ': si aspetta ancora il lettore');
+      await arriva();
+      await attendiFine(p, 2, [1]);
+      const v = await valori(p, 2);
+      for (const [k, atteso] of Object.entries(attesi)) assert.equal(v[k], atteso, nome + ': ' + k);
+    }
+    // la libreria dei PDF non arriva (pagina nuova: qui sopra è già in memoria)
+    await x.context.unroute('**/tessdata/**');
+    await x.context.route('**/pdfjs/pdf.min*', trattieni);
+    await p.reload();
+    await iniziaFlusso(p);
+    await vaiAlPasso(p, 3);
+    await scegliScansione(p, 2);
+    await caricaPerOspite(p, 2, null, 1, a4, 'fronte-e-retro.pdf');
+    await attesa();
+    await p.clock.runFor(61e3);
+    assert.match(await attendiFine(p, 2, [1], 10000), /connessione/);
+    assert.deepEqual(x.errori, []);
+  } finally { await x.chiudi(); }
+});
+
 test('schermo stretto, CPU della pagina rallentata 6 volte (il worker dell\'OCR non è rallentato: i tempi veri vanno misurati sui telefoni), testi in inglese', async () => {
   const x = await apri({ scansione: 'attiva', mobile: true, initScript: () => { try { localStorage.setItem('columbera_lingua', 'en'); } catch (e) { /* niente */ } } });
   try {

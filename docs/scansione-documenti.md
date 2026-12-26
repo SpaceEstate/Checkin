@@ -229,7 +229,7 @@ Nessuna API a pagamento, nessun abbonamento, nessun servizio a consumo.
   verifica di rete, archiviazione, annullamento, isolamento tra ospiti, documenti difficili (rotazioni, sfocatura, MRZ coperta, EXIF, PDF letto
   e PDF danneggiato, HEIC e WebP non consentite, foto qualsiasi), PDF (scansione A4 del responsabile con fronte e retro, che resta allegata;
   passaporto in PDF di un altro ospite; dal 06/11/2026 il foglio A4 di uno scanner, un'immagine sola, con la CIE e con la patente con il
-  retro sopra, e la patente ritagliata e ruotata), due lati scelti uno dopo l'altro, tempo scaduto, telefono in tasca durante la lettura, lettore non scaricabile, motore senza SIMD,
+  retro sopra, e la patente ritagliata e ruotata), due lati scelti uno dopo l'altro, tempo scaduto, telefono in tasca durante la lettura, lettore che arriva lentamente, lettore non scaricabile, motore senza SIMD,
   schermo stretto, inglese, e
   «foto come quelle vere»: documento sintetico piccolo e storto su una tovaglia a disegni accanto a un portafoglio (CIE fronte girato in
   verticale e retro, passaporto storto, carta capovolta), con un limite di tempo.
@@ -283,7 +283,8 @@ vera (messa a fuoco, luce, qualità dello scatto), la velocità vera, la scelta 
   con i valori giusti. I tempi veri vanno misurati sui telefoni. Tempo massimo per foto 45 s, per la preparazione 60 s: oltre, messaggio e
   si continua a mano. Dal 26/12/2026 contano solo i secondi in cui la pagina lavora (`orologio()`): con il telefono in tasca o un'altra app
   davanti il sistema ferma la pagina e il lettore, il conto si ferma con loro e al ritorno la lettura va avanti da dov'era (prima, dopo una
-  pausa più lunga di 45 s, compariva subito «troppo tempo»).
+  pausa più lunga di 45 s, compariva subito «troppo tempo»). Il tempo per scaricare e avviare il lettore non si toglie dai 45 s della prima
+  foto (`cronometro()`): ha i suoi 60 s, gli stessi della libreria dei PDF, che prima non aveva un limite.
   Il motore senza SIMD (iPhone e Android datati) è provato: legge correttamente, con un altro file del motore.
 - Il modulo ha 192 Stati: chi ha una cittadinanza non in elenco (Kosovo, Palestina, Taiwan, apolidi…) non può sceglierla nemmeno a mano (limite esistente).
 - Documenti italiani: il modulo raccoglie solo lo Stato di rilascio (avviso esistente `RILASCIO_ITALIA` in `api/_checkin-alloggiati.js`).

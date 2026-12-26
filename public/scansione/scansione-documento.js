@@ -237,7 +237,7 @@ async function esegui(s, elenco) {
     return;
   }
   if (lavoro) interrompi(true);                  // un altro ospite: una sola lettura alla volta, la nuova sostituisce la precedente
-  const l = { n: s.n, annullato: false, worker: null, coda: elenco.slice() };
+  const l = { n: s.n, annullato: false, worker: null, preparazione: 0, coda: elenco.slice() };
   l.fermato = new Promise((_, ko) => { l.ferma = () => ko(errore('annullato')); });
   l.fermato.catch(() => {});
   lavoro = l;
@@ -341,11 +341,14 @@ async function leggiFile(l, file, quota, opzioni) {
   } finally {
     immagine.chiudi();
   }
-  const inizio = orologio();
-  const resto = () => TEMPI.lettura - (orologio() - inizio);
+  const trascorso = cronometro(l), resto = () => TEMPI.lettura - trascorso();
   try {
     const sfocata = I.nitidezza(pagina.g, pagina.w, pagina.h) < 18;
-    if (!l.worker) l.worker = await avviaWorker(l, q => quota(0.05 + 0.25 * q));
+    if (!l.worker) {
+      const da = orologio();
+      l.worker = await avviaWorker(l, q => quota(0.05 + 0.25 * q));
+      l.preparazione += orologio() - da;
+    }
     controlla(l);
     quota(0.35);
     // 1) righe di testo e MRZ cercate su una copia piccola, senza OCR (pochi decimi di secondo): l'OCR leggerà solo quelle
@@ -716,6 +719,12 @@ function orologio() {
   ultimoBattito = ora;
   return lavorato;
 }
+// Il cronometro di una lettura: senza il tempo servito a scaricare e avviare il lettore, che ha già il suo limite (TEMPI.preparazione). Con una
+// rete molto lenta si portava via i secondi della prima foto, che finiva con «Non riesco a leggere» anche se era leggibile.
+function cronometro(l) {
+  const lettura = () => orologio() - l.preparazione, inizio = lettura();
+  return () => lettura() - inizio;
+}
 
 function conTempo(promessa, ms, codice) {
   const inizio = orologio();
@@ -884,13 +893,13 @@ function scalaNativa(immagini, r) {
 // per intero a una misura e senza il numero a un'altra (06/11/2026). Il documento resta aperto fino all'ultima lettura, poi si
 // chiude con il worker di PDF.js.
 async function leggiPdf(l, file, quota) {
-  const lib = await caricaPdfjs();
+  const lib = await conTempo(Promise.race([caricaPdfjs(), l.fermato]), TEMPI.preparazione, 'offline');
   controlla(l);
   // il PDF già in memoria (nessuno scaricamento); i decoder delle immagini (JPEG 2000, JBIG2) dal sito; caratteri non inclusi nel
   // PDF sostituiti con quelli del sistema (nessun file di caratteri da altri domini)
   const compito = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: new URL('pdfjs/wasm/', VENDOR).href, useSystemFonts: true, enableXfa: false });
   const pdf = async promessa => { try { return await promessa; } catch (e) { throw e && e.codice ? e : errore('pdf'); } };   // danneggiato o protetto
-  const pezzi = [], pagineAperte = [], inizio = orologio();
+  const pezzi = [], pagineAperte = [];
   let fatto = 0;
   const avanza = q => { fatto = Math.max(fatto, q); quota(fatto); };
   const leggi = async (pz, k, da, a) => {
@@ -905,13 +914,14 @@ async function leggiPdf(l, file, quota) {
   };
   try {
     const doc = await pdf(conTempo(compito.promise, TEMPI.lettura, 'timeout'));
+    const trascorso = cronometro(l);
     const pagine = Math.min(doc.numPages, PAGINE_PDF);
     tutte: for (let i = 1; i <= pagine && !inutile(l); i++) {
       const pagina = await pdf(doc.getPage(i));
       pagineAperte.push(pagina);
       const { riquadri, misure } = await pdf(riquadriPagina(lib, pagina));
       for (let j = 0; j < riquadri.length && !inutile(l); j++) {
-        if (orologio() - inizio > TEMPI.lettura) break tutte;          // un PDF non dura più di una foto lenta
+        if (trascorso() > TEMPI.lettura) break tutte;          // un PDF non dura più di una foto lenta
         const pz = { pagina, r: riquadri[j], misure: misure[j], lettura: null };
         pezzi.push(pz);
         await leggi(pz, 0, 0.8 * (i - 1 + j / riquadri.length) / pagine, 0.8 * (i - 1 + (j + 1) / riquadri.length) / pagine);
@@ -923,7 +933,7 @@ async function leggiPdf(l, file, quota) {
     const tot = pezzi.length ? unisciLetture(pezzi.map(pz => pz.lettura).filter(Boolean)) : null;
     const di = pezzi.filter(pz => pz.misure.length > 1 && daRileggere(pz.lettura, tot));
     for (const [n, pz] of di.entries()) {
-      if (inutile(l) || orologio() - inizio > TEMPI.lettura / 2) break;
+      if (inutile(l) || trascorso() > TEMPI.lettura / 2) break;
       await leggi(pz, 1, 0.8 + 0.2 * n / di.length, 0.8 + 0.2 * (n + 1) / di.length);
     }
   } finally {
