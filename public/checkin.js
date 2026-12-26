@@ -1175,12 +1175,15 @@ async function avviaScansione(n) {
 // Un lavoro che può aspettare: si fa quando il telefono è libero (dove il browser non lo sa dire, come su molti iPhone, dopo «altrimenti» ms)
 const quandoLibero = (f, altrimenti) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 5000 }) : setTimeout(f, altrimenti));
 
-// File che servono dai passi degli ospiti in poi: il codice della scansione e l'elenco dei comuni (circa 120 KB in tutto). Si scaricano appena
-// la pagina è aperta e il telefono non ha altro da fare: al passo «Ospite 1» sono già qui, senza attese, e una pagina rimasta aperta mentre il
-// sito si aggiorna non chiede più file della versione di prima, che in rete non ci sono più. Se non arrivano si riprova a quel passo.
+// File che servono dai passi dopo il primo: il codice della scansione e l'elenco dei comuni (circa 120 KB in tutto) e i due caratteri più
+// marcati dei titoli (130 KB: nomi degli appartamenti, nomi e totale del riepilogo; con una rete lenta comparivano per un secondo con un altro
+// carattere). Si scaricano appena la pagina è aperta e il telefono non ha altro da fare: al passo «Ospite 1» sono già qui, senza attese, e una
+// pagina rimasta aperta mentre il sito si aggiorna non chiede più file della versione di prima, che in rete non ci sono più. Se il codice della
+// scansione o i comuni non arrivano si riprova a quel passo.
 function preparaFile() {
   if (scansioneDisponibile()) caricaScansione().then(preparaStepOspiti, () => {});
   if (window.ElencoComuni) window.ElencoComuni.carica();
+  if (document.fonts) ['italic 500 1em Fraunces', '500 1em Fraunces'].forEach(f => document.fonts.load(f).catch(() => {}));
 }
 window.addEventListener('load', () => quandoLibero(preparaFile, 1000));
 window.addEventListener('online', () => { if (scansioneMancante && currentStep >= 2) avviaScansione(currentStep - 1); });

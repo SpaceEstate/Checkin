@@ -31,9 +31,10 @@ l'impronta lo scrive `build.mjs`.
 
 - **Chi apre il check-in dopo la pubblicazione** ha tutto della versione nuova.
 - **Chi ha già la pagina aperta** continua con la sua versione fino al pagamento, anche se mette il telefono in tasca e riprende dopo. Nulla si
-  ricarica da solo, quindi non perde ciò che ha scritto. Il codice della scansione e l'elenco dei comuni (circa 120 KB) si scaricano appena la
-  pagina è aperta e il telefono è libero (`preparaFile` in `checkin.js`): più avanti la pagina non chiede file della versione di prima, che
-  in rete non ci sono più. Al passo «Ospite 1», poi, sono già pronti.
+  ricarica da solo, quindi non perde ciò che ha scritto. Il codice della scansione, l'elenco dei comuni (circa 120 KB) e i due caratteri più
+  marcati dei titoli (130 KB, servono dai nomi degli appartamenti in poi) si scaricano appena la pagina è aperta e il telefono è libero
+  (`preparaFile` in `checkin.js`): più avanti la pagina non chiede file della versione di prima, che in rete non ci sono più. Nei passi dopo il
+  primo, poi, sono già pronti.
 - **Librerie della lettura** (circa 4,5 MB): si scaricano solo alla prima foto. Hanno un'impronta loro, quindi un aggiornamento qualsiasi non le
   sposta. Se cambiano proprio loro mentre qualcuno compila, quella foto non si legge: resta allegata e si scrive a mano.
 

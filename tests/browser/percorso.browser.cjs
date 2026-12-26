@@ -221,7 +221,8 @@ test('tre aggiornamenti di fila: chi apre vede una versione sola, mai mescolata;
     caratteri: getComputedStyle(document.documentElement).getPropertyValue('--caratteri').trim(), testi: window.__testi,
     script: window.__js, scansione: window.__scansione, lettura: window.__lettura, comuni: (/PROVA (\w)/.exec(window.ElencoComuni ? (window.ElencoComuni.trova('AAA PROVA')[0] || {}).nome || '' : '') || [])[1] }));
   const tutte = v => ({ pagina: v, stili: v, caratteri: v, testi: v, script: v, scansione: v, lettura: v, comuni: v });
-  const pronta = p => p.waitForFunction(() => window.__scansione && window.ElencoComuni.pronto(), null, { timeout: 15000 });
+  // tutto ciò che servirà nei passi dopo è già arrivato: codice della scansione, elenco dei comuni, caratteri del riepilogo
+  const pronta = p => p.waitForFunction(() => window.__scansione && window.ElencoComuni.pronto() && ['500 1em Fraunces', 'italic 500 1em Fraunces'].every(f => document.fonts.check(f)), null, { timeout: 15000 });
 
   const { avvia } = require('./server-prova.cjs');
   const srv = await avvia(versione('A')), contesto = await browser().newContext(Object.assign({}, IPHONE));      // nessuna regola di rete: con quelle Playwright spegne la cache
